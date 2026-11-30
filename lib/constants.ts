@@ -3,7 +3,7 @@
  * Based on the actual Colmi R02 protocol implementation from Python client
  */
 
-import { BLEConfig } from './types';
+import { BLEConfig, RingConnectionOptions } from './types';
 
 /**
  * Bluetooth Low Energy configuration for Colmi R02/R09 rings
@@ -24,7 +24,50 @@ export const DEVICE_INFO_CONFIG = {
   serviceUUID: '0000180a-0000-1000-8000-00805f9b34fb',
   hardwareRevisionUUID: '00002a27-0000-1000-8000-00805f9b34fb',
   firmwareRevisionUUID: '00002a26-0000-1000-8000-00805f9b34fb',
+  softwareRevisionUUID: '00002a28-0000-1000-8000-00805f9b34fb',
 };
+
+/**
+ * Qring classifies scan results using the short FEE7/FE00/FE01/FE02 family
+ * markers. Its background scan confirms the full standard-base FEE7 UUID;
+ * the FE00/FE01/FE02 standard-base UUIDs below are inferred candidates, not
+ * verified AERO advertisements. These are discovery filters, not alternate
+ * command endpoints. GATT setup must still validate COLMI_BLE_CONFIG.
+ */
+export const QRING_DISCOVERY_SERVICES = [
+  '0000fee7-0000-1000-8000-00805f9b34fb',
+  '0000fe00-0000-1000-8000-00805f9b34fb',
+  '0000fe01-0000-1000-8000-00805f9b34fb',
+  '0000fe02-0000-1000-8000-00805f9b34fb',
+];
+
+export const COLMI_DEVICE_NAME_PREFIXES = [
+  ...Array.from({ length: 9 }, (_, index) => `R0${index + 1}`),
+  ...Array.from({ length: 9 }, (_, index) => `r0${index + 1}`),
+  'AERO', 'Aero', 'aero', 'AREO', 'Areo', 'areo',
+  'COLMI', 'Colmi', 'colmi', 'QRing', 'Qring', 'qring',
+];
+
+export function createRingRequestOptions(options: RingConnectionOptions = {}): RequestDeviceOptions {
+  const optionalServices = [COLMI_BLE_CONFIG.serviceUUID, DEVICE_INFO_CONFIG.serviceUUID];
+  if (options.discovery === 'all') {
+    return { acceptAllDevices: true, optionalServices };
+  }
+  const serviceFilters = [COLMI_BLE_CONFIG.serviceUUID, ...QRING_DISCOVERY_SERVICES]
+    .map(serviceUUID => ({ services: [serviceUUID] }));
+  if (options.discovery === 'services') {
+    // A recovery scan requires a matching service advertisement, rather than
+    // accepting a cached or unrelated entry just because its name matches.
+    return { filters: serviceFilters, optionalServices };
+  }
+  return {
+    filters: [
+      ...COLMI_DEVICE_NAME_PREFIXES.map(namePrefix => ({ namePrefix })),
+      ...serviceFilters,
+    ],
+    optionalServices,
+  };
+}
 
 /**
  * Colmi Protocol Commands (from Python client)
@@ -36,6 +79,7 @@ export const COLMI_COMMANDS = {
   REAL_TIME_START: 105,
   REAL_TIME_STOP: 106,
   STEPS: 67,
+  TODAY_STEPS: 72,
 } as const;
 
 /**
@@ -47,6 +91,7 @@ export const REAL_TIME_READINGS = {
   SPO2: 3,
   FATIGUE: 4,
   HEALTH_CHECK: 5,
+  REALTIME_HEART_RATE: 6,
   ECG: 7,
   PRESSURE: 8,
   BLOOD_SUGAR: 9,
@@ -143,6 +188,23 @@ export function createRealTimeHeartRatePacket(): Uint8Array {
     REAL_TIME_READINGS.HEART_RATE,
     REAL_TIME_ACTIONS.START
   ]));
+}
+
+/**
+ * Qring StartHeartRateReq.getSimpleReq(): type 1 uses 0, while type 3
+ * uses BCD 25. This is the app's measurement request, distinct from the
+ * legacy R02 start/continue action bytes.
+ */
+export function createQringMeasurementPacket(readingType: 1 | 3): Uint8Array {
+  return makePacket(COLMI_COMMANDS.REAL_TIME_START, new Uint8Array([
+    readingType,
+    readingType === REAL_TIME_READINGS.HEART_RATE ? 0 : 0x25
+  ]));
+}
+
+/** Qring StepDetailRepository uses SimpleKeyReq(0x48) for today's total. */
+export function createTodayStepsPacket(): Uint8Array {
+  return makePacket(COLMI_COMMANDS.TODAY_STEPS);
 }
 
 /**

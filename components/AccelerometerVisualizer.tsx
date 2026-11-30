@@ -9,7 +9,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { GlassCard, AnimatedButton, StatusIndicator, MetricDisplay } from './glass';
-import { Cube, RotateCw, Hand, Info } from 'lucide-react';
+import { Box as Cube, RotateCw, Hand, Info } from 'lucide-react';
 
 interface AccelerometerVisualizerProps {
   isConnected: boolean;

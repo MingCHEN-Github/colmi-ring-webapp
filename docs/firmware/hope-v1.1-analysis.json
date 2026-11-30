@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "analyzedAt": "2026-11-30",
+  "method": "Read-only static ARM Thumb analysis with independent LLVM and Ghidra inspection",
+  "source": {
+    "file": "HOPE_V1.1_oursigned.bin",
+    "sizeBytes": 472399,
+    "sha256": "949cc552cead34b65c09fd8cf9c6134e79836d86aaf34be93cf84cc88a568f67",
+    "modifiedOrFlashedByAnalysis": false
+  },
+  "identity": {
+    "hardwareRevision": "RF20_V2.0",
+    "runtimeFirmwareRevision": "HOPE_V1.1____260709",
+    "runtimeVersionStringFileOffset": "0x6d5d0",
+    "outerPackageVersion": "RF20_2.00.38_261126",
+    "scope": "The dashboard requires the exact hardware/runtime revision pair. This is a compatibility guard, not attestation of the installed binary. It does not establish stock RF20CA AERO support for this raw protocol."
+  },
+  "container": {
+    "outerHeaderBytes": 80,
+    "outerMagic": "0x81bdc3e5",
+    "outerBodyLengthFields": [472319, 472319],
+    "outerAdditiveChecksum": "0x031cd4c4",
+    "outerChecksumMatches": true,
+    "mcubootFileOffset": "0x50",
+    "mcubootMagic": "0x96f3b83d",
+    "mcubootHeaderBytes": 2048,
+    "imagePayloadFileOffset": "0x850",
+    "imagePayloadBytes": 470120,
+    "imageFlags": 0,
+    "plaintextCodeAndStringsObserved": true,
+    "headerAndPayloadSha256": "61f94d6c4543525cdb9c3ac0d20099f5907f5604bfab42bdaa6262c558b04bc6",
+    "sha256TlvMatches": true,
+    "signatureTlv": "ECDSA, 71 bytes",
+    "signatureVerification": "Not performed; no signing public key supplied. Checksums/hashes do not prove bootloader trust."
+  },
+  "addressMapping": {
+    "virtualAddressEqualsFileOffsetPlus": "0xffb0",
+    "inferredMcubootSlotAddress": "0x10000",
+    "vectorAddress": "0x10800"
+  },
+  "transport": {
+    "serviceUuid": "6e40fff0-b5a3-f393-e0a9-e50e24dcca9e",
+    "writeCharacteristicUuid": "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+    "notifyCharacteristicUuid": "6e400003-b5a3-f393-e0a9-e50e24dcca9e",
+    "commandDispatcherVa": "0x2824c",
+    "c9ControlBranchVa": "0x28512",
+    "rawSelectorRamAddress": "0x200122df",
+    "stopPacketHex": "c9 00 00 00 00 00 00 00 00 00 00 00 00 00 00 c9",
+    "startPacketHex": "c9 63 00 00 00 00 00 00 00 00 00 00 00 00 00 2c",
+    "startSequence": ["stopPacketHex", "startPacketHex"],
+    "selectorBehavior": "If selector is already 0x63, any C9 command clears it. Otherwise selector becomes request byte 1. C9 00 is an idempotent stop. Repeating C9 63 can turn streaming off.",
+    "commandAcknowledgement": "No acknowledgement is sent by the inspected C9 handler. Actual valid received C9 packets establish streaming.",
+    "caCommandIsStop": false,
+    "distinctFromGestureMode99": true
+  },
+  "rawFrame": {
+    "lengthBytes": 16,
+    "opcode": "0xc9",
+    "sampleCount": 2,
+    "measurement": "native acceleration counts",
+    "axisEncoding": "signed int16 little endian",
+    "axisByteOffsets": {"x0": 1, "y0": 3, "z0": 5, "x1": 7, "y1": 9, "z1": 11},
+    "zeroPaddingByteOffsets": [13, 14],
+    "checksum": "byte 15 = sum(bytes 0 through 14) modulo 256",
+    "preserveZeroAndRepeatedSamples": true,
+    "sensorTimestamps": false,
+    "sampleCounter": false,
+    "gyroscopeValuesInThisFrame": false
+  },
+  "codeEvidence": [
+    {"va": "0x2da1c", "role": "Buffered acceleration worker; reads original six-byte XYZ tuples."},
+    {"va": "0x2dac0", "role": "Raw upload checks selector equals 99, independently of normal algorithm axis transforms."},
+    {"va": "0x2db7c", "role": "After two XYZ tuples, invokes common sender with opcode C9 and payload length 12."},
+    {"va": "0x55508", "role": "Builds zero-padded 16-byte Qring frame with checksum."},
+    {"va": "0x297d4", "role": "Queues the completed frame for the normal UART notification path."},
+    {"va": "0x29820", "role": "Drains the UART transmit queue."},
+    {"va": "0x278d0", "role": "Sends via UART notify characteristic 6e400003-b5a3-f393-e0a9-e50e24dcca9e."},
+    {"va": "0x2d5c0", "role": "Sensor probing tests WHO_AM_I values 0x6c and 0x44; source filename alone does not identify installed sensor."},
+    {"va": "0x2d750", "role": "Reads acceleration FIFO tuples; raw output is not six independent acceleration/gyro axes."},
+    {"va": "0x55ef0", "role": "Normal startup initializes sensor buffering; acquisition behavior can vary with activity."}
+  ],
+  "dashboardBehavior": {
+    "display": "Separate HOPE native-count table in Sensors and Advanced; legacy g-based tools remain gated.",
+    "testDurationMs": 30000,
+    "stopOnReconnect": "Retains a stop obligation for the same ring after a lost or ambiguous write. Does not resume raw mode automatically.",
+    "packetRecording": "Passive; start recording before enabling the raw test. Includes original RX/TX bytes and host arrival times.",
+    "csv": "Decodes valid received C9 frames only. Each packet produces two XYZ rows with the same host arrival time. Original source packet index is retained; no sensor timestamps are invented."
+  },
+  "unverified": [
+    "Physical delivery of C9 packets from the user's flashed ring",
+    "Exact installed sensor model and full-scale range",
+    "Counts-to-g conversion and sensor calibration",
+    "Native axis orientation relative to the ring",
+    "Sensor sampling frequency and individual sample times",
+    "Acquisition changes or pauses during inactivity",
+    "Any separate gyroscope stream",
+    "Fall-detection performance"
+  ]
+}

@@ -1,6 +1,6 @@
 # Colmi Ring Dashboard
 
-A professional, real-time web dashboard for Colmi R02/R09 smart rings built with Next.js 16, React 19, and Web Bluetooth API. Monitor your health metrics including heart rate, SpO2, steps, battery, accelerometer data, and train custom gesture controls directly in your browser.
+A real-time web dashboard for Qring-compatible Colmi R-series rings, with an AERO discovery and connection path, built with Next.js 16, React 19, and Web Bluetooth API. Available measurements depend on the ring's firmware. R-series motion tools use the existing decoder. The inspected HOPE custom firmware has a separate native XYZ acceleration test; stock AERO raw motion is not yet verified.
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)
 ![Next.js](https://img.shields.io/badge/Next.js-16.0-black)
@@ -37,7 +37,7 @@ A professional, real-time web dashboard for Colmi R02/R09 smart rings built with
 
 - **Node.js** 18.x or higher
 - **npm** or **yarn**
-- A **Colmi R02** or **R09** smart ring
+- A **Colmi R-series** ring, or **COLMI AERO** exposing the supported Qring Bluetooth service
 - A **Web Bluetooth compatible browser**:
   - Chrome 56+
   - Edge 79+
@@ -45,6 +45,12 @@ A professional, real-time web dashboard for Colmi R02/R09 smart rings built with
   - Chrome for Android 56+
 
 > **Note**: Web Bluetooth is not supported in Firefox or Safari.
+
+For Bluetooth testing, open the dashboard in the standalone Chrome or Edge app
+on the computer near the ring, including when Next.js runs on a remote server.
+If connection fails in VS Code's embedded browser, compare the same forwarded
+URL in the standalone browser; exposing the Bluetooth API does not by itself
+verify that the embedded browser can establish a GATT connection.
 
 ### Installation
 
@@ -79,10 +85,42 @@ Navigate to [http://localhost:3000](http://localhost:3000)
 
 ### Getting Started
 
-1. **Click "Connect to Ring"** on the landing page
-2. **Select your Colmi device** from the Bluetooth pairing dialog (e.g., "R02_4101")
-3. **Grant permissions** when prompted
-4. **View your dashboard** - All metrics will start updating automatically
+1. Leave **Ring model** on **Auto**, or select **COLMI AERO** for a renamed AERO ring.
+2. Click **Connect Ring** and select your ring in the Bluetooth chooser.
+3. If it is missing, cancel, enable **Show all nearby devices**, and click **Connect Ring** again.
+4. Grant permissions when prompted. Use the dashboard's measurement controls; responses depend on the ring's firmware.
+
+### AERO Connection Scope
+
+AERO discovery includes name variants and a user-selected all-device scan. A connection is accepted only when the ring exposes the dashboard's Qring UART service and write/notify characteristics:
+
+| Role | UUID |
+| --- | --- |
+| Service | `6e40fff0-b5a3-f393-e0a9-e50e24dcca9e` |
+| Write | `6e400002-b5a3-f393-e0a9-e50e24dcca9e` |
+| Notify | `6e400003-b5a3-f393-e0a9-e50e24dcca9e` |
+
+The service and command handling follow the supplied Qring reverse-engineering evidence. The supplied **COLMI AREO Specification Sheet.xlsx** identifies AERO as Nordic NRF54L15 / Qring, but gives no GATT UUIDs or raw packet format. Its six-axis sensor remark conflicts with a separate "Gyroscope: No" row. Neither chip vendor nor advertised name establishes protocol compatibility.
+
+**AERO connection and battery refresh have been confirmed by the user.** Heart-rate, SpO2, and step readings still need physical verification. The AERO profile follows the inspected Qring app's measurement requests (`69 01 00` for heart rate, `69 03 25` for SpO2), current-day step request (`48`), and response routing; the existing R-series requests are retained. Received packets update individual metrics without clearing unrelated readings.
+
+The Advanced tab displays the selected name and available hardware/firmware/software revisions. Use **Download Bluetooth diagnostics** there to save the connection details and recent received packets when investigating a missing response. Stock AERO continuous motion decoding is not established. The motion trainer, drawing, and pointer tools require verified scale, axis conventions, and sampling behavior.
+
+#### HOPE custom firmware: native XYZ test
+
+The supplied `HOPE_V1.1_oursigned.bin` contains a raw acceleration path. The dashboard enables its separate test only for hardware **`RF20_V2.0`** reporting firmware **`HOPE_V1.1____260709`**. This identity check is a compatibility guard, not verification of the installed binary. It does not enable this protocol on stock `RF20CA` firmware.
+
+Refresh the dashboard, reconnect the flashed ring, and open **Sensors** or **Advanced → HOPE custom firmware: raw acceleration test**. Start packet recording, then select **Start HOPE raw test**. Hold the ring still briefly, then gently rotate and move it. Valid received `C9` frames increase the packet count and display two XYZ samples per packet. Stop the raw test, stop recording, and download both **packet JSON** and **XYZ CSV**. The test attempts to stop after 30 seconds; keep the page open until stopping completes.
+
+Static analysis establishes `C9 00` as stop and `C9 63` as start. Repeating start can toggle the stream off, so the dashboard sends stop before start. Both commands use the normal 16-byte checksum format. Received raw frames contain two signed little-endian acceleration triplets, not acceleration plus gyroscope. The test displays native counts without conversion to g, angles, or angular rate. Physical scale, native axis orientation, acquisition behavior at rest, and sensor sampling times still require validation on the ring. Each CSV sample retains its packet's browser arrival time; that time is not an individual sensor timestamp or proof of sampling frequency.
+
+The protocol was recovered from the supplied binary and tested in software; a physical `C9` stream still needs confirmation. The analysis did not flash or change the firmware. See [the recorded firmware evidence](docs/firmware/hope-v1.1-analysis.json) and [the testing steps](GETTING_STARTED.md#testing-the-hope-custom-firmware).
+
+The **AERO gesture events and packet recording** panel in Sensors, Gestures, and Advanced provides a separate investigation path. It follows the inspected Android Qring game's discrete-event protocol: capability query `3C`, gesture-setting read `3B 01 01`, game mode `3B 02 01 07 01`, and events `73 25` with a big-endian 32-bit device counter. It also recognizes counterless game actions `73 29`, observed in a recording from `RF20CA_2.00.02_260825`, and the SDK's music-action notifications (`1D`, actions 1–5) without switching to music mode. The game test reads the prior mode/strength before changing mode, restores them on Stop, and attempts restoration after 30 seconds. These events are not XYZ samples. Compatibility still needs physical confirmation on each AERO firmware; the inspected Android source does not establish the iOS app's complete behavior.
+
+Start **packet recording** before querying or testing. Recording itself sends no commands and preserves the original UART notification boundaries, including unknown opcodes and lengths, plus transmitted commands and write errors. Export includes the session's device revisions, host arrival times, and raw hex. It stops explicitly at 10,000 packets or 1 MiB of raw bytes, or on disconnection; it does not silently overwrite old frames. Download before starting a new recording. Browser arrival times are not sensor timestamps or evidence of the sensor sampling rate.
+
+Local reference material supplied for this implementation is under `/SSD_LLM/rea_reverse_engineering/colmi_qring/`, particularly `AERO_IMU_README.md`, the Qring connection analysis, and `notebooks/COLMI AREO Specification Sheet.xlsx`. No ring firmware change is required by this connection path. See [the AERO setup steps](GETTING_STARTED.md#connecting-a-colmi-aero) for a hardware check.
 
 ### Health Monitoring
 

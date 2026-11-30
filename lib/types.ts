@@ -4,6 +4,45 @@
 
 import type { ColmiRingService } from './colmi-ring-service';
 
+/** Discovery choices apply to one user-initiated Bluetooth chooser. */
+export interface RingConnectionOptions {
+  discovery?: 'filtered' | 'all' | 'services';
+  /** Explicit AERO selection also covers rings with a customized BLE name. */
+  model?: 'auto' | 'aero';
+}
+
+export interface RingDeviceInfo {
+  name: string;
+  model: 'aero' | 'r-series' | 'unknown';
+  hardwareRevision: string | null;
+  firmwareRevision: string | null;
+  softwareRevision: string | null;
+}
+
+/** Bounded session evidence; receivedAt is host arrival time, not sensor time. */
+export interface RingConnectionDiagnostics {
+  device: RingDeviceInfo;
+  /** Choices for the last chooser request, including attempts without a selection. */
+  connectionRequest: Required<RingConnectionOptions> | null;
+  /** Opaque browser identifier; it is not the address shown by Qring. */
+  browserDeviceId: string | null;
+  browser: {
+    userAgent: string | null;
+    platform: string | null;
+    secureContext: boolean | null;
+    bluetoothAvailable: boolean;
+  };
+  connectionStage: string;
+  lastConnectionFailure: { stage: string; name: string; message: string } | null;
+  forgetSupported: boolean;
+  connected: boolean;
+  protocol: BLEConfig;
+  writeProperties: { write: boolean; writeWithoutResponse: boolean } | null;
+  notifyProperties: { notify: boolean; indicate: boolean } | null;
+  lastConnectionError: string | null;
+  recentNotifications: Array<{ receivedAt: number; hex: string }>;
+}
+
 /**
  * Raw accelerometer data from Colmi ring
  * Based on @atc1441's MIDI Ring implementation

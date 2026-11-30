@@ -1,9 +1,21 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { Bluetooth, Loader2, AlertCircle, CheckCircle } from 'lucide-react';
 import { ColmiRingService } from '../lib/colmi-ring-service';
-import { RingConnectorProps, ConnectionStatus, ConnectionError } from '../lib/types';
+import { RingConnectorProps, ConnectionStatus, ConnectionError, RingConnectionDiagnostics } from '../lib/types';
+
+const subscribeToBrowserSupport = () => () => {};
+const getBrowserSupport = () => typeof navigator !== 'undefined' && Boolean(navigator.bluetooth);
+const getServerSupport = () => true;
+const getBrowserUserAgent = () => typeof navigator !== 'undefined' ? navigator.userAgent || '' : '';
+const getServerUserAgent = () => '';
+
+function releaseConnection(service: ColmiRingService | null) {
+  if (service?.disconnect) {
+    void service.disconnect().catch(error => console.warn('Failed to release pending ring connection:', error));
+  }
+}
 
 /**
  * RingConnector Component
@@ -15,62 +27,102 @@ import { RingConnectorProps, ConnectionStatus, ConnectionError } from '../lib/ty
 export function RingConnector({ onConnect }: RingConnectorProps) {
   const [status, setStatus] = useState<ConnectionStatus>('idle');
   const [error, setError] = useState<ConnectionError | null>(null);
-  const [isSupported, setIsSupported] = useState<boolean>(true);
+  const isSupported = useSyncExternalStore(subscribeToBrowserSupport, getBrowserSupport, getServerSupport);
+  const userAgent = useSyncExternalStore(subscribeToBrowserSupport, getBrowserUserAgent, getServerUserAgent);
+  const isVsCodeEmbeddedBrowser = /\bCode\//.test(userAgent) && /\bElectron\//.test(userAgent);
+  const [model, setModel] = useState<'auto' | 'aero'>('auto');
+  const [showAllDevices, setShowAllDevices] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<RingConnectionDiagnostics | null>(null);
+  const [recoveryNotice, setRecoveryNotice] = useState<string | null>(null);
+  const [isRecovering, setIsRecovering] = useState(false);
+  const mounted = useRef(true);
+  const ownedService = useRef<ColmiRingService | null>(null);
+  const busy = useRef(false);
 
-  // Check browser compatibility on component mount
-  React.useEffect(() => {
-    if (!navigator.bluetooth) {
-      setIsSupported(false);
-      setError({
-        message: 'Web Bluetooth is not supported in this browser',
-        troubleshooting: 'Please use Chrome, Edge, or another Chromium-based browser with Web Bluetooth support.'
-      });
-    }
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      const pending = ownedService.current;
+      ownedService.current = null;
+      releaseConnection(pending);
+    };
   }, []);
+
+  const displayedError: ConnectionError | null = isSupported ? error : {
+    message: 'Web Bluetooth is not supported in this browser',
+    troubleshooting: 'Please use Chrome, Edge, or another Chromium-based browser with Web Bluetooth support.'
+  };
 
   /**
    * Initiates connection to Colmi ring device
    */
-  const handleConnect = async () => {
-    if (!isSupported) return;
+  const handleConnect = async (discovery?: 'services' | 'all') => {
+    if (!isSupported || busy.current) return;
+    busy.current = true;
+    const requestedDiscovery = discovery ?? (showAllDevices ? 'all' : 'filtered');
 
     setStatus('connecting');
     setError(null);
+    setRecoveryNotice(null);
+    setDiagnostics(null);
+    if (discovery === 'all') setShowAllDevices(true);
+    const previous = ownedService.current;
+    const ringService = new ColmiRingService();
+    ownedService.current = ringService;
+    releaseConnection(previous);
 
     try {
-      const ringService = new ColmiRingService();
-      const connected = await ringService.connect();
+      // Invoke connect immediately in this click handler; no awaited recovery
+      // operation may consume user activation before its permission chooser.
+      const connected = await ringService.connect({
+        model,
+        discovery: requestedDiscovery
+      });
+      if (!mounted.current || ownedService.current !== ringService) {
+        releaseConnection(ringService);
+        return;
+      }
 
       if (connected) {
         setStatus('connected');
+        // The page/dashboard now owns this service. Connector unmount must not
+        // close a successfully handed-over Bluetooth connection.
+        ownedService.current = null;
         onConnect(ringService);
       } else {
-        throw new Error('Failed to establish connection');
+        throw new Error(ringService.getLastConnectionError() || 'Failed to establish connection');
       }
     } catch (err) {
+      if (!mounted.current || ownedService.current !== ringService) return;
+      setDiagnostics(ringService.getConnectionDiagnostics?.() ?? null);
       setStatus('error');
       
       // Provide user-friendly error messages based on error type
       if (err instanceof Error) {
-        if (err.message.includes('User cancelled')) {
+        if (err.message.includes('User cancelled') || err.message.includes('No device selected')) {
           setError({
-            message: 'Connection cancelled',
-            troubleshooting: 'Please try again and select your Colmi ring from the device list.'
+            message: err.message.includes('User cancelled') ? 'Connection cancelled' : err.message,
+            troubleshooting: requestedDiscovery === 'all'
+              ? 'No device was selected. This scan already used Show all nearby devices. If your ring was missing, keep it charged and nearby, and disconnect Qring or other apps before retrying.'
+              : 'No device was selected. If your ring was missing from the chooser, use Show all nearby devices to scan without name filters. Select only your ring.'
           });
-        } else if (err.message.includes('not supported')) {
+        } else if (err.message.includes('Web Bluetooth API is not supported')) {
           setError({
             message: 'Web Bluetooth not supported',
             troubleshooting: 'Please use Chrome, Edge, or another Chromium-based browser.'
           });
         } else if (err.message.includes('not found')) {
           setError({
-            message: 'Colmi ring not found',
+            message: err.message,
             troubleshooting: 'Make sure your ring is charged, nearby, and not connected to another device.'
           });
         } else {
           setError({
-            message: 'Connection failed',
-            troubleshooting: 'Please ensure your ring is charged and within range, then try again.'
+            message: err.message,
+            troubleshooting: isVsCodeEmbeddedBrowser
+              ? 'Try this dashboard in standalone Chrome or Edge on this computer to compare. For remote servers, use the local forwarded address from VS Code’s Ports panel. Keep the ring nearby and disconnect Qring or other apps before retrying.'
+              : 'Keep the ring charged and nearby, and disconnect Qring or other apps before trying again. If it is missing from the chooser, enable Show all nearby devices.'
           });
         }
       } else {
@@ -79,15 +131,48 @@ export function RingConnector({ onConnect }: RingConnectorProps) {
           troubleshooting: 'Please try again or restart your browser.'
         });
       }
+    } finally {
+      busy.current = false;
     }
   };
 
-  /**
-   * Resets connection state to allow retry
-   */
-  const handleRetry = () => {
-    setStatus('idle');
-    setError(null);
+  const handleForget = async () => {
+    const service = ownedService.current;
+    if (!service?.forgetSelectedDevice || busy.current) return;
+    busy.current = true;
+    setIsRecovering(true);
+    setRecoveryNotice(null);
+    try {
+      const forgotten = await service.forgetSelectedDevice();
+      if (!mounted.current || ownedService.current !== service) return;
+      setDiagnostics(service.getConnectionDiagnostics());
+      setStatus('idle');
+      setError(null);
+      setRecoveryNotice(forgotten
+        ? 'Selected ring forgotten. Click Connect Ring to choose it again, or enable Show all nearby devices.'
+        : 'This browser could not forget the selected ring. Remove its permission in the site settings, then click Connect Ring.');
+    } catch (err) {
+      if (!mounted.current || ownedService.current !== service) return;
+      setDiagnostics(service.getConnectionDiagnostics());
+      setError({ message: err instanceof Error ? err.message : String(err) });
+      setStatus('error');
+    } finally {
+      busy.current = false;
+      if (mounted.current) setIsRecovering(false);
+    }
+  };
+
+  const downloadDiagnostics = () => {
+    if (!diagnostics) return;
+    const blob = new Blob([JSON.stringify(diagnostics, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'colmi-connection-diagnostics.json';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
   };
 
   /**
@@ -126,7 +211,7 @@ export function RingConnector({ onConnect }: RingConnectorProps) {
    * Determines if the connect button should be disabled
    */
   const isButtonDisabled = () => {
-    return !isSupported || status === 'connecting' || status === 'connected';
+    return !isSupported || isRecovering || status === 'connecting' || status === 'connected';
   };
 
   return (
@@ -145,9 +230,44 @@ export function RingConnector({ onConnect }: RingConnectorProps) {
           </p>
         </div>
 
+        {isVsCodeEmbeddedBrowser && (
+          <div data-testid="embedded-browser-guidance" className="mb-6 rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900 dark:border-blue-800 dark:bg-blue-900/20 dark:text-blue-200">
+            This is VS Code’s embedded browser. If Bluetooth connection fails, open this dashboard in standalone Chrome or Edge on this computer to compare. For remote servers, use the local forwarded address from VS Code’s Ports panel.
+          </div>
+        )}
+
+        <div className="space-y-3 mb-6">
+          <label htmlFor="ring-model" className="block text-sm font-medium text-gray-800 dark:text-gray-200">
+            Ring model
+          </label>
+          <select
+            id="ring-model"
+            value={model}
+            onChange={event => setModel(event.target.value as 'auto' | 'aero')}
+            disabled={isRecovering || status === 'connecting' || status === 'connected'}
+            className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 p-2 text-gray-900 dark:text-white"
+          >
+            <option value="auto">Auto — R-series and AERO</option>
+            <option value="aero">COLMI AERO</option>
+          </select>
+          <p className="text-xs text-gray-600 dark:text-gray-300">
+            Select COLMI AERO if your AERO ring has been renamed.
+          </p>
+          <label className="flex items-start gap-2 text-sm text-gray-700 dark:text-gray-300">
+            <input
+              type="checkbox"
+              checked={showAllDevices}
+              onChange={event => setShowAllDevices(event.target.checked)}
+              disabled={isRecovering || status === 'connecting' || status === 'connected'}
+              className="mt-1"
+            />
+            <span>Show all nearby devices if my ring is not listed</span>
+          </label>
+        </div>
+
         {/* Connection Button */}
         <button
-          onClick={status === 'error' ? handleRetry : handleConnect}
+          onClick={() => handleConnect()}
           disabled={isButtonDisabled()}
           className={`
             w-full py-3 px-6 rounded-lg font-medium transition-all duration-200
@@ -165,11 +285,18 @@ export function RingConnector({ onConnect }: RingConnectorProps) {
           </div>
         </button>
 
+        {recoveryNotice && (
+          <p role="status" className="mt-4 text-sm text-blue-700 dark:text-blue-300">{recoveryNotice}</p>
+        )}
+
         {/* Status Messages */}
         {status === 'connecting' && (
           <div className="mt-4 p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
             <p className="text-sm text-blue-700 dark:text-blue-300 text-center">
               Looking for your Colmi ring...
+            </p>
+            <p className="mt-2 text-xs text-blue-700 dark:text-blue-300 text-center">
+              Select your ring in the browser dialog and click Pair or Connect, even if its entry says Paired.
             </p>
           </div>
         )}
@@ -183,21 +310,76 @@ export function RingConnector({ onConnect }: RingConnectorProps) {
         )}
 
         {/* Error Display */}
-        {error && (
+        {displayedError && (
           <div className="mt-4 p-4 bg-red-50 dark:bg-red-900/20 rounded-lg border border-red-200 dark:border-red-800">
             <div className="flex items-start gap-3">
               <AlertCircle className="h-5 w-5 text-red-600 dark:text-red-400 flex-shrink-0 mt-0.5" />
               <div>
                 <p className="text-sm font-medium text-red-800 dark:text-red-200">
-                  {error.message}
+                  {displayedError.message}
                 </p>
-                {error.troubleshooting && (
+                {displayedError.troubleshooting && (
                   <p className="text-sm text-red-600 dark:text-red-300 mt-1">
-                    {error.troubleshooting}
+                    {displayedError.troubleshooting}
                   </p>
                 )}
               </div>
             </div>
+            {status === 'error' && (
+              <div className="mt-4 space-y-2">
+                {!showAllDevices && (
+                  <button
+                    type="button"
+                    data-testid="show-all-nearby-devices"
+                    onClick={() => handleConnect('all')}
+                    disabled={isButtonDisabled()}
+                    className="w-full rounded-lg border border-red-300 px-3 py-2 text-sm text-red-800 dark:text-red-200 disabled:opacity-50"
+                  >
+                    Show all nearby devices
+                  </button>
+                )}
+                <button
+                  type="button"
+                  data-testid="download-connection-diagnostics"
+                  onClick={downloadDiagnostics}
+                  disabled={!diagnostics || isRecovering}
+                  className="w-full rounded-lg border border-red-300 px-3 py-2 text-sm text-red-800 dark:text-red-200 disabled:opacity-50"
+                >
+                  Download connection diagnostics
+                </button>
+                <button
+                  type="button"
+                  data-testid="scan-qring-services"
+                  onClick={() => handleConnect('services')}
+                  disabled={isButtonDisabled()}
+                  className="w-full rounded-lg border border-red-300 px-3 py-2 text-sm text-red-800 dark:text-red-200 disabled:opacity-50"
+                >
+                  Scan Qring BLE services
+                </button>
+                <p className="text-xs text-red-700 dark:text-red-300">
+                  This scan uses advertised Qring services. Rings that do not advertise those services may be omitted; use the normal chooser if yours is missing.
+                </p>
+                <a
+                  href="/bluetooth-probe.html"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="block text-sm text-red-800 underline dark:text-red-200"
+                >
+                  Open isolated Bluetooth test and download its log
+                </a>
+                {diagnostics?.forgetSupported && (
+                  <button
+                    type="button"
+                    data-testid="forget-selected-ring"
+                    onClick={handleForget}
+                    disabled={isRecovering}
+                    className="w-full rounded-lg border border-red-300 px-3 py-2 text-sm text-red-800 dark:text-red-200 disabled:opacity-50"
+                  >
+                    {isRecovering ? 'Forgetting selected ring...' : 'Forget selected ring'}
+                  </button>
+                )}
+              </div>
+            )}
           </div>
         )}
 
@@ -223,10 +405,10 @@ export function RingConnector({ onConnect }: RingConnectorProps) {
             </h3>
             <ul className="text-sm text-gray-600 dark:text-gray-300 space-y-1">
               <li>• Ensure your ring is charged</li>
-              <li>• Keep the ring within 3 feet (very limited range)</li>
+              <li>• Keep the ring near the computer running this browser</li>
               <li>• Disconnect from other devices first</li>
-              <li>• Ring may disconnect when not moving (normal behavior)</li>
-              <li>• Works with R02, R03, and R06 models</li>
+              <li>• Discovery includes R02–R09 and AERO names</li>
+              <li>• AERO raw motion and gyroscope data are not yet verified</li>
             </ul>
           </div>
         )}

@@ -11,6 +11,8 @@ interface ConnectionStatusCardProps {
   signalStrength?: number; // 0-100
   lastSeen?: Date;
   onReconnect?: () => void;
+  deviceName?: string;
+  modelLabel?: string;
 }
 
 /**
@@ -24,7 +26,9 @@ export function ConnectionStatusCard({
   connectionState, 
   signalStrength = 0,
   lastSeen,
-  onReconnect 
+  onReconnect,
+  deviceName,
+  modelLabel = 'Qring-compatible ring'
 }: ConnectionStatusCardProps) {
   
   const getStatusIcon = () => {
@@ -45,9 +49,9 @@ export function ConnectionStatusCard({
   const getStatusMessage = () => {
     switch (connectionState) {
       case 'connected':
-        return 'Connected - Keep ring within 3 feet';
+        return 'Connected - Keep ring near this computer';
       case 'reconnecting':
-        return 'Reconnecting... (this is normal)';
+        return 'Reconnecting to your selected ring...';
       case 'low-power':
         return 'Ring in low-power mode (move to wake up)';
       case 'out-of-range':
@@ -117,6 +121,12 @@ export function ConnectionStatusCard({
 
       {/* Connection Details */}
       <div className="space-y-2 text-sm">
+        {deviceName && (
+          <div className="flex justify-between gap-3">
+            <span className="text-gray-600 dark:text-gray-300">Device:</span>
+            <span className="font-medium text-gray-900 dark:text-white">{deviceName}</span>
+          </div>
+        )}
         {lastSeen && !isConnected && (
           <div className="flex justify-between">
             <span className="text-gray-600 dark:text-gray-300">Last seen:</span>
@@ -158,8 +168,8 @@ export function ConnectionStatusCard({
       {/* Device Info */}
       <div className="mt-4 pt-4 border-t border-gray-200 dark:border-gray-600">
         <div className="flex justify-between text-xs text-gray-500 dark:text-gray-400">
-          <span>Compatible: R02, R03, R06</span>
-          <span>Range: ~3 feet</span>
+          <span>Profile: {modelLabel}</span>
+          <span>Qring BLE</span>
         </div>
       </div>
     </div>

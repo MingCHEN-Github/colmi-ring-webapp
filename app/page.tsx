@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { RingConnector, DataDashboard } from '../components';
 import { ColmiRingService } from '../lib/colmi-ring-service';
 
@@ -12,7 +12,6 @@ import { ColmiRingService } from '../lib/colmi-ring-service';
  */
 export default function Home() {
   const [ringService, setRingService] = useState<ColmiRingService | null>(null);
-  const [isConnected, setIsConnected] = useState<boolean>(false);
 
   /**
    * Handles successful ring connection
@@ -20,7 +19,6 @@ export default function Home() {
    */
   const handleConnect = (service: ColmiRingService) => {
     setRingService(service);
-    setIsConnected(true);
   };
 
   /**
@@ -28,30 +26,12 @@ export default function Home() {
    */
   const handleDisconnect = () => {
     setRingService(null);
-    setIsConnected(false);
   };
-
-  // Monitor service connection status
-  React.useEffect(() => {
-    if (ringService) {
-      const checkConnection = () => {
-        const connected = ringService.isConnected();
-        if (!connected && isConnected) {
-          handleDisconnect();
-        }
-      };
-
-      // Check connection status every 2 seconds
-      const connectionCheck = setInterval(checkConnection, 2000);
-
-      return () => clearInterval(connectionCheck);
-    }
-  }, [ringService, isConnected]);
 
   return (
     <div className="min-h-screen">
-      {isConnected && ringService ? (
-        <DataDashboard ringService={ringService} />
+      {ringService ? (
+        <DataDashboard ringService={ringService} onDisconnect={handleDisconnect} />
       ) : (
         <RingConnector onConnect={handleConnect} />
       )}

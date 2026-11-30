@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>COLMI Bluetooth connection probe</title>
+  <style>
+    body { max-width: 850px; margin: 2rem auto; padding: 0 1rem; font: 16px/1.5 system-ui, sans-serif; color: #16213a; }
+    h1 { font-size: 1.7rem; }
+    button { margin: .25rem .3rem .25rem 0; padding: .7rem 1rem; border: 1px solid #52699b; border-radius: .5rem; background: white; color: #16213a; font: inherit; cursor: pointer; }
+    button:disabled { opacity: .45; cursor: default; }
+    button:focus-visible, a:focus-visible { outline: 3px solid #1d4ed8; outline-offset: 3px; }
+    #status { padding: 1rem; border: 1px solid #bbc8df; border-radius: .5rem; background: #f2f6ff; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 32rem; overflow: auto; padding: 1rem; background: #f3f4f6; border-radius: .5rem; font-size: .8rem; }
+    .note { font-size: .9rem; color: #44516a; }
+  </style>
+</head>
+<body>
+  <h1>COLMI Bluetooth connection probe</h1>
+  <p>This separate test page selects a device and connects to GATT in two explicit steps. It does not run the dashboard, send ring commands, or change ring settings.</p>
+  <ol>
+    <li>Keep the phone's Bluetooth off and close other ring connections.</li>
+    <li>Choose <strong>Select ring</strong>, highlight only your intended AERO, then click <strong>Pair</strong> in Chrome's dialog.</li>
+    <li>If selection returns, choose <strong>Connect GATT</strong>. Download the log after the result.</li>
+  </ol>
+  <p class="note">A “Paired” label is a remembered browser identity, not proof that the ring is nearby or that this website has connected. Previously seen entries can remain in an unrestricted chooser.</p>
+  <div>
+    <button id="select-device" type="button">Select ring</button>
+    <button id="connect-gatt" type="button" disabled>Connect GATT</button>
+    <button id="disconnect-device" type="button" disabled>Disconnect</button>
+    <button id="download-log" type="button">Download log</button>
+    <button id="clear-log" type="button">Clear log</button>
+  </div>
+  <p id="status" role="status" aria-live="polite">Ready.</p>
+  <p class="note">The newest 500 events are retained in this tab's session storage, including page-hide/reload breadcrumbs. Device objects are never restored from storage. Host times are not sensor timestamps.</p>
+  <pre id="log" tabindex="0" aria-label="Bluetooth probe event log"></pre>
+  <p><a href="/">Return to the dashboard</a></p>
+  <script>
+    (() => {
+      'use strict';
+      const key = 'colmi-bluetooth-probe-log-v1';
+      const maxEvents = 500;
+      const buttons = {
+        select: document.getElementById('select-device'),
+        connect: document.getElementById('connect-gatt'),
+        disconnect: document.getElementById('disconnect-device'),
+        download: document.getElementById('download-log'),
+        clear: document.getElementById('clear-log')
+      };
+      const status = document.getElementById('status');
+      const output = document.getElementById('log');
+      const started = performance.now();
+      const environment = {
+        userAgent: navigator.userAgent,
+        platform: navigator.platform,
+        secureContext: window.isSecureContext,
+        bluetoothApiAvailable: Boolean(navigator.bluetooth)
+      };
+      let events = [];
+      let truncated = false;
+      let stage = 'idle';
+      let device = null;
+      let busy = false;
+      let generation = 0;
+      try {
+        const previous = JSON.parse(sessionStorage.getItem(key) || 'null');
+        if (previous && Array.isArray(previous.events)) {
+          events = previous.events.slice(-maxEvents);
+          truncated = Boolean(previous.truncated || previous.events.length > maxEvents);
+        }
+      } catch { /* Recording remains available when session storage is blocked. */ }
+
+      function selectedDevice() {
+        return device ? {
+          name: device.name || '', id: device.id || null,
+          gattAvailable: Boolean(device.gatt), connected: Boolean(device.gatt && device.gatt.connected)
+        } : null;
+      }
+      function update() {
+        buttons.select.disabled = busy || Boolean(device && device.gatt && device.gatt.connected) || !environment.bluetoothApiAvailable;
+        buttons.connect.disabled = busy || !device || !device.gatt || device.gatt.connected;
+        buttons.disconnect.disabled = busy || !device || !device.gatt || !device.gatt.connected;
+        status.textContent = `Stage: ${stage}. ${device ? `Selected: ${device.name || '(unnamed device)'}.` : 'No device has been returned to this page.'}`;
+        output.textContent = events.map(event => JSON.stringify(event)).join('\n');
+      }
+      function record(type, detail = {}) {
+        events.push({ at: new Date().toISOString(), elapsedMs: Math.max(0, performance.now() - started), type, ...detail });
+        if (events.length > maxEvents) { events.splice(0, events.length - maxEvents); truncated = true; }
+        try { sessionStorage.setItem(key, JSON.stringify({ events, truncated })); } catch { /* Storage is optional. */ }
+        update();
+      }
+      function failure(error) {
+        return { name: error && error.name ? String(error.name) : 'Error', message: error && error.message ? String(error.message) : String(error) };
+      }
+      function snapshot() {
+        return { schemaVersion: 1, environment: { ...environment }, stage, selectedDevice: selectedDevice(), truncated, events };
+      }
+
+      buttons.select.addEventListener('click', async () => {
+        if (busy || !navigator.bluetooth) return;
+        const operation = ++generation;
+        busy = true;
+        device = null;
+        stage = 'selecting';
+        record('request-device-start');
+        try {
+          // Keep this call in the click's activation: no awaited operation precedes it.
+          const chosen = await navigator.bluetooth.requestDevice({
+            acceptAllDevices: true,
+            optionalServices: ['6e40fff0-b5a3-f393-e0a9-e50e24dcca9e', '0000180a-0000-1000-8000-00805f9b34fb']
+          });
+          if (operation !== generation) return;
+          device = chosen;
+          stage = 'selected';
+          record('request-device-returned', { selectedDevice: selectedDevice() });
+          chosen.addEventListener('gattserverdisconnected', () => {
+            if (chosen !== device) return;
+            stage = 'disconnected';
+            record('disconnected');
+          });
+        } catch (error) {
+          if (operation !== generation) return;
+          stage = 'selection-error';
+          record('request-device-error', { error: failure(error) });
+        } finally {
+          if (operation === generation) { busy = false; update(); }
+        }
+      });
+
+      buttons.connect.addEventListener('click', async () => {
+        if (busy || !device || !device.gatt) return;
+        const selected = device;
+        const operation = ++generation;
+        busy = true;
+        stage = 'connecting';
+        record('gatt-connect-start');
+        try {
+          const server = await selected.gatt.connect();
+          if (operation !== generation) { if (server.connected) server.disconnect(); return; }
+          stage = 'connected';
+          record('gatt-connected', { selectedDevice: selectedDevice() });
+        } catch (error) {
+          if (operation !== generation) return;
+          stage = 'connection-error';
+          record('gatt-connect-error', { error: failure(error) });
+        } finally {
+          if (operation === generation) { busy = false; update(); }
+        }
+      });
+
+      function disconnect(reason) {
+        ++generation;
+        busy = false;
+        try { if (device && device.gatt) device.gatt.disconnect(); }
+        catch (error) { record('disconnect-error', { error: failure(error) }); }
+        stage = 'disconnected';
+        record(reason);
+      }
+      buttons.disconnect.addEventListener('click', () => disconnect('disconnect-requested'));
+      buttons.download.addEventListener('click', () => {
+        record('log-download');
+        const url = URL.createObjectURL(new Blob([JSON.stringify(snapshot(), null, 2)], { type: 'application/json' }));
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'colmi-bluetooth-probe.json';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      });
+      buttons.clear.addEventListener('click', () => {
+        events = [];
+        truncated = false;
+        record('log-cleared');
+      });
+      window.addEventListener('blur', () => record('blur'));
+      window.addEventListener('focus', () => record('focus'));
+      document.addEventListener('visibilitychange', () => record('visibilitychange', { visibility: document.visibilityState }));
+      window.addEventListener('pagehide', () => { record('pagehide'); disconnect('pagehide-disconnect'); });
+      record('page-load', { environment: { ...environment } });
+      // Browser details load independently; a chooser click never waits for them.
+      if (navigator.userAgentData && typeof navigator.userAgentData.getHighEntropyValues === 'function') {
+        try {
+          Promise.resolve(navigator.userAgentData.getHighEntropyValues(['platformVersion', 'fullVersionList', 'architecture']))
+            .then(details => {
+              environment.clientHints = details;
+              record('client-hints', { details });
+            }, error => record('client-hints-error', { error: failure(error) }));
+        } catch (error) {
+          record('client-hints-error', { error: failure(error) });
+        }
+      }
+    })();
+  </script>
+</body>
+</html>

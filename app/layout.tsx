@@ -17,8 +17,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Colmi Ring Dashboard - Real-time Health Monitoring",
-  description: "Monitor your Colmi R02/R09 smart ring health metrics in real-time. Track heart rate, SpO2, steps, battery, and accelerometer data directly in your browser using Web Bluetooth.",
-  keywords: ["Colmi", "R02", "R09", "smart ring", "health monitoring", "Web Bluetooth", "heart rate", "SpO2", "step tracking"],
+  description: "Connect Colmi R-series and AERO rings through Qring-compatible Bluetooth services. View available health and battery readings, with raw motion tools for supported R-series firmware.",
+  keywords: ["Colmi", "R02", "R09", "AERO", "smart ring", "health monitoring", "Web Bluetooth", "heart rate", "SpO2", "step tracking"],
   authors: [{ name: "Colmi Ring Dashboard Contributors" }],
   openGraph: {
     title: "Colmi Ring Dashboard",
@@ -35,6 +35,7 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body
+        suppressHydrationWarning
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         <ThemeProvider>

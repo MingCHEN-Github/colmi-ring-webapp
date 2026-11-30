@@ -9,7 +9,7 @@ Welcome to the Colmi Ring Dashboard! This guide will help you get up and running
 Before you begin, ensure you have:
 
 - ✅ **Node.js 18.x or higher** - [Download here](https://nodejs.org/)
-- ✅ **A Colmi R02 or R09 smart ring** - Charged and ready
+- ✅ **A Colmi R-series ring or COLMI AERO** - Charged and ready; the Qring Bluetooth service is required
 - ✅ **A compatible browser**:
   - Chrome 56+ (Recommended)
   - Edge 79+
@@ -43,9 +43,9 @@ The dashboard will be available at [http://localhost:3000](http://localhost:3000
 ### 3. Connect Your Ring
 
 1. Open your browser to [http://localhost:3000](http://localhost:3000)
-2. Click the **"Connect to Ring"** button
+2. Leave **Ring model** on **Auto**, or choose **COLMI AERO** for a renamed AERO ring, then click **Connect Ring**
 3. In the Bluetooth pairing dialog:
-   - Look for your ring (e.g., "R02_4101")
+   - Look for your ring (e.g., "R02_4101" or an AERO name)
    - Click on it to pair
 4. Grant permission when prompted
 5. You're connected! 🎉
@@ -59,7 +59,7 @@ Once connected, you'll see:
 - **Steps Card** - Automatically syncs your step count
 - **Battery Card** - Shows current battery level
 - **Activity Card** - View detailed activity history
-- **Accelerometer Card** - Real-time motion data
+- **Accelerometer Card** - Raw motion on supported R-series firmware; the inspected HOPE custom build has a separate native XYZ test
 
 ## Detailed Setup
 
@@ -67,7 +67,7 @@ Once connected, you'll see:
 
 #### Hardware
 - Computer with Bluetooth 4.0+ (BLE) support
-- Colmi R02 or R09 smart ring (fully charged)
+- Colmi R-series ring or COLMI AERO exposing the supported Qring service (fully charged)
 
 #### Software
 - **Node.js**: 18.x or 20.x (LTS versions)
@@ -173,7 +173,7 @@ Navigate to http://localhost:3000 in Chrome or Edge.
 
 #### Step 2: Initiate Pairing
 
-Click the **"Connect to Ring"** button on the landing page.
+Select the ring model, then click **Connect Ring** on the landing page.
 
 #### Step 3: Select Your Device
 
@@ -186,7 +186,7 @@ Devices found:
 └─ Other devices...
 ```
 
-Click on your Colmi ring (starts with R02_ or R09_).
+Click on your Colmi ring. If it is missing, cancel the chooser, enable **Show all nearby devices**, and click **Connect Ring** again. The chooser opens once per click; cancellation never opens another chooser automatically.
 
 #### Step 4: Grant Permissions
 
@@ -201,9 +201,136 @@ You'll see a loading indicator. Within 2-5 seconds:
 - ✅ Connection successful → Dashboard appears
 - ❌ Connection failed → Error message with retry option
 
+### Connecting a COLMI AERO
+
+1. Open the dashboard in the standalone Chrome or Edge application on the computer whose Bluetooth adapter will connect to the ring. For a remote development server, forward its port and copy the local forwarded address from VS Code's **Ports** panel into that browser (often `http://localhost:3000`). Close Qring and other apps or tabs using the ring.
+2. Choose **COLMI AERO** under **Ring model**, particularly if your ring has a custom advertised name.
+3. Click **Connect Ring** and select the AERO. Use **Show all nearby devices** if it is absent from the filtered chooser.
+4. The dashboard checks for its Qring UART service (`6e40fff0-b5a3-f393-e0a9-e50e24dcca9e`) and writable/notifying characteristics. A different advertised name can be handled by the all-device scan; a different Bluetooth protocol needs a separate implementation.
+5. In **Advanced**, inspect the device name and any reported hardware, firmware, and software revisions. Test battery refresh and individual health requests, and record which responses the ring actually supplies.
+
+AERO connection and battery refresh have been confirmed by the user; health measurements remain under verification. The AERO profile uses Qring's single-measurement HR/SpO2 requests and its current-day step counter. Test one measurement at a time while wearing the ring, stop it before starting another, and retain diagnostics if no value arrives. A monitoring indicator means a request was sent, not that a valid sample was received. Battery refresh preserves previously received readings.
+
+Stock AERO continuous raw motion is not established. The inspected HOPE custom build has a separate native acceleration test described below. Gyro, the motion trainer, drawing, and pointer tools still need verified units and sampling behavior. The specification sheet's Nordic processor and six-axis sensor claim do not justify decoding AERO samples as R02 packets.
+
+#### Testing the HOPE custom firmware
+
+This test is restricted to hardware **`RF20_V2.0`** and runtime firmware **`HOPE_V1.1____260709`**, as reported by your flashed ring and found in `HOPE_V1.1_oursigned.bin`. The binary's outer package label is `RF20_2.00.38_261126`; it differs from the runtime revision used by the dashboard. This test does not establish a raw interface for stock `RF20CA` AERO firmware.
+
+1. Refresh the dashboard and reconnect the flashed ring. Keep other Bluetooth clients disconnected.
+2. Open **Sensors** or **Advanced**, and find **HOPE custom firmware: raw acceleration test**. If absent, check the exact hardware and firmware revisions in Advanced.
+3. Download any earlier recording, then click **Start packet recording** in the HOPE panel. Recording alone sends no commands and does not enable raw motion.
+4. Click **Start HOPE raw test**. The dashboard stops other active tests/measurements and sends `C9 00` followed by `C9 63`. The firmware sends no acknowledgement for these commands; **waiting** means the start request completed, while **streaming** requires valid received `C9` frames.
+5. Hold the ring still for about five seconds, then gently rotate and move it within the 30-second test. Watch **C9 packets**, **Acceleration samples**, and the two rows of native XYZ counts. Acquisition may change or pause at rest, so include movement before concluding that no stream is available.
+6. Click **Stop HOPE raw test**, then **Stop recording**. The test also attempts to stop after 30 seconds. Keep the page open until stopping completes. If the connection drops, the service retains a stop request for the same ring on reconnection; it does not restart streaming automatically.
+7. Download **packet JSON** and **XYZ CSV**. The JSON retains device identity and original frames. CSV contains valid received `C9` frames only, with two acceleration rows per frame. If CSV reports no valid samples, retain the JSON to diagnose the request and responses.
+
+The wire format is `C9 | X0 Y0 Z0 X1 Y1 Z1 | 00 00 | checksum`, where each axis is a signed little-endian 16-bit integer. These are two acceleration samples, not six acceleration/gyro axes. Repeating `C9 63` can disable the stream, which is why the dashboard resets it with `C9 00` first. `CA` is not the stop command in this image.
+
+The displayed values and CSV are native counts. Their physical scale, axis orientation, and individual sensor timestamps have not been established. Both samples in a packet retain the same browser arrival time in CSV; do not infer the sensor frequency or fall-detection thresholds from those times. The legacy g-based motion tools remain gated. This implementation has software tests; actual `C9` notifications must still be verified on the ring. [Static firmware evidence](docs/firmware/hope-v1.1-analysis.json) records the analyzed file hash and code locations. No firmware flashing is part of this test.
+
+#### Investigating AERO gestures and motion
+
+The connected RF20CA ring has been observed returning battery and step readings.
+Those responses establish the health-command path; motion data needs separate
+verification. The inspected Android Qring APK 1.0.1.180 implements its games by
+turning discrete ring notifications into taps (`handleTap(100, 150)`). It does
+not decode XYZ samples along that game path. The user's iOS app may expose
+additional features that require its own traffic evidence.
+
+In **Sensors**, **Gestures**, or **Advanced**, use **AERO gesture events and packet
+recording**:
+
+1. Select **Start packet recording**. Keep the ring still briefly for a baseline.
+2. Select **Read gesture capabilities** and retain the reported features.
+3. Select **Start game event test**, then perform the taps/gestures used in Qring.
+   The dashboard reads the existing gesture mode and strength before requesting
+   game mode. A missing settings response prevents the mode change.
+4. Select **Stop and restore gesture mode**. The test also attempts restoration
+   after 30 seconds. Keep the page open until restoration completes; a lost link
+   can leave restoration pending until reconnection. The test never resumes
+   game mode automatically after a drop.
+5. Select **Stop recording**, then **Download packet recording**. The export is
+   read directly from the service at click time. Download before starting
+   another recording, which replaces the previous session.
+
+The recorder captures received UART frames before length/checksum parsing,
+successful and failed writes, original frame boundaries, device revisions, and
+host wall/monotonic timing. It stops on disconnect or capacity (10,000 packets
+or 1 MiB raw bytes) with an explicit reason. It supplies neither sensor sampling
+timestamps nor verified accelerometer/gyro units. No motion-trigger command is
+sent merely by starting recording.
+
+Source-backed commands are `3C` (capabilities), `3B 01 01` (gesture settings),
+`3B 02 01 07 01` (game mode), and `3B 02 01 <savedMode> <savedStrength>`
+(restoration), each padded to 16 bytes with the Qring additive checksum. Game
+notifications use command `73`: subtype `25` includes a big-endian 32-bit device
+counter, while subtype `29` is a game action without a decoded counter.
+The latter was observed in the supplied `RF20CA_2.00.02_260825` recording.
+Notification counts and device counters are displayed separately; a counterless
+event clears the displayed counter to **—** rather than inventing zero.
+Neither is an acceleration value.
+
+The same capture contains periodic `73 3E` notifications. In the inspected
+Android Qring code, subtype `3E` triggers a phone-motion/stillness exchange
+using the phone's sensors; its zero-filled payload is not XYZ data from the
+ring. It is retained in packet recordings without being counted as a game action.
+
+The Android SDK also registers music notifications (`1D`, payload action 1–5).
+Its `MusicCommandListener` maps these to play/pause, previous/next song, and
+volume keys. The panel recognizes those actions if received in the existing
+mode; it does not change the ring to music mode or dispatch OS media keys.
+
+Evidence is in the supplied decompilation's `TouchControlReq.java`,
+`TouchControlResp.java`, `DeviceSupportFunctionRsp.java`,
+`HealthyFragment.java` (device notification type 37), and `GameWebActivity.java`.
+The active Qring app also uses `A1` for calibration/revision operations; the
+legacy R-series raw enable packet is therefore not applied to AERO. Orphaned
+factory-test classes (`C9`/`CA`) do not establish an interface for stock AERO.
+The HOPE-specific `C9` path above is supported by separate analysis of the
+provided custom firmware binary, not by those orphaned app classes.
+
+If connection fails, retain the exact error shown on the connection screen. If it succeeds but measurements do not respond, select **Advanced → Download Bluetooth diagnostics** to save the device revisions, GATT properties, and recent received packets, together with any relevant browser-console messages. No firmware flashing is part of these steps.
+
 ### Troubleshooting Connection
 
 #### Ring Not Appearing
+
+If Chrome shows **No compatible devices found**, no ring has been selected and
+GATT connection has not started. Closing that chooser can produce
+**Connection cancelled** even when the reason was an empty list. Select
+**COLMI AERO**, enable **Show all nearby devices**, and click **Connect Ring**
+again. The same broad scan is available as an explicit button on the error
+card. It removes the dashboard's name/service discovery filters; it cannot make
+a non-advertising ring visible. Choose only the ring you intend to test.
+
+If the broad scan remains empty, check whether Qring can freshly discover that
+same physical ring. If it can, disconnect it and turn phone Bluetooth off before
+comparing Chrome again. If neither client finds it, check its charge and normal
+power/activation procedure. An office ring and a home ring with the same name
+need separate verification; a previous reading from one does not verify the
+other's firmware or raw-data support.
+
+If the ring is listed and you click **Pair**, but diagnostics still report
+**Selecting device / NotFoundError / User cancelled the requestDevice() chooser**
+with a null browser device ID, Chrome has not returned a device to the page.
+That error does not establish that you deliberately cancelled. Use the error
+card's **Open isolated Bluetooth test** link, or open
+`http://localhost:3000/bluetooth-probe.html` using the actual forwarded port.
+This static page has no React or Next.js client runtime:
+
+1. Click **Select ring**, choose the intended AERO, and click **Pair** in Chrome.
+2. Only if selection succeeds, click the separate **Connect GATT** button.
+3. Download the probe log and disconnect before returning to the dashboard.
+
+The test sends no characteristic writes or sensor-mode commands. Its bounded
+log records the chooser outcome separately from GATT connection, plus page
+load/hide and focus events. Log breadcrumbs survive a page reload when session
+storage is available. A repeated chooser cancellation there reproduces the
+problem independently of the dashboard's React lifecycle; a successful probe
+directs investigation back to the dashboard context. Stored/paired entries in
+the chooser can include devices that are no longer nearby, so a listed name is
+not proof of a fresh advertisement.
 
 1. **Check ring battery** - Charge if below 20%
 2. **Check distance** - Keep ring within 1 meter
@@ -228,6 +355,13 @@ Error: "Failed to connect to ring"
 
 #### Connection Drops
 
+The dashboard keeps your last readings visible during a temporary disconnect.
+It attempts to reconnect to the selected ring up to five times without reopening
+the device chooser. After recovery, notifications restart and raw accelerometer
+streaming resumes if it was enabled. Heart rate and SpO2 monitoring can be
+started again using their controls. Select **Reconnect** if automatic retries
+stop. **Disconnect** returns to device selection and cancels retries.
+
 If connection drops frequently:
 
 1. **Check signal strength** - Stay within 1 meter
@@ -235,6 +369,151 @@ If connection drops frequently:
 3. **Close other Bluetooth apps** - May interfere
 4. **Update browser** - Use latest version
 5. **Check for interference** - WiFi routers, microwaves
+
+#### Dashboard Shows a Bluetooth Error
+
+- **VS Code embedded browser**: a diagnostic `browser.userAgent` containing both
+  `Code/` and `Electron/` identifies VS Code's embedded browser. Test the same
+  dashboard URL in standalone Chrome or Edge on the Mac before changing ring
+  firmware or command handling. VS Code supports Web Bluetooth, but its embedded
+  browser uses the host application's
+  [Electron device-access integration](https://www.electronjs.org/docs/latest/tutorial/devices).
+  The presence of `navigator.bluetooth` alone does not verify that a selected
+  device can establish GATT. Comparing browsers isolates one variable; the user
+  agent alone does not establish the cause of a connection failure. Use the local
+  forwarded address from the **Ports** panel for this comparison: VS Code can
+  [proxy a remote localhost URL](https://code.visualstudio.com/docs/debugtest/integrated-browser#_browse-over-remote-connections)
+  directly, so its displayed URL may not be reachable in a standalone browser
+  until the port is forwarded.
+
+- **"Connecting to ring failed. NetworkError: Unsupported device."**: the
+  browser rejected the selected device during `gatt.connect()`, before the
+  dashboard could discover services or send sensor commands. This message alone
+  does not establish that AERO is unsupported by the dashboard. Close Qring and
+  other dashboard tabs. On the error screen, save **Download connection
+  diagnostics** before changing browser permissions. If available, choose
+  **Forget selected ring**, then click **Connect Ring** to select it again.
+  **Scan Qring BLE services** opens a new chooser restricted to candidate Qring
+  service advertisements. These include the UART UUID, Qring's confirmed FEE7
+  scan UUID, and standard-base FE00/FE01/FE02 candidates inferred from its short
+  family classifiers. The supplied material does not confirm those last three
+  full UUIDs or AERO's actual advertisements. This can help exclude unrelated
+  matching names; a ring that does not advertise those services needs the normal chooser. These actions
+  never launch a second chooser automatically after cancellation or forgetting.
+  On browsers without `BluetoothDevice.forget()`, remove the ring's permission
+  for this site through the browser's site settings instead.
+
+If the same GATT connection error persists in standalone Chrome, test Chrome's
+own connection path before changing dashboard commands:
+
+1. Disconnect Qring and any dashboard connection, then open
+   `chrome://bluetooth-internals/#devices` in standalone Chrome on the computer
+   near the ring.
+2. Select **Start Scan**, wait several seconds, and **leave scanning active**
+   while recording every AERO/COLMI entry's name, address, latest RSSI,
+   advertised services, and manufacturer data. On macOS,
+   [stopping discovery clears advertisement data](https://github.com/chromium/chromium/blob/main/device/bluetooth/bluetooth_low_energy_adapter_apple.mm#L378-L386),
+   so unknown RSSI and empty advertisement fields after **Stop Scan** do not
+   establish a stale entry or lack of BLE support. Capture the values before
+   stopping or navigating away from the device list.
+3. Select **Inspect** for the likely ring and record the connection button's
+   state and any error notification immediately. Chrome's
+   [Inspect action attempts GATT connection and service discovery](https://github.com/chromium/chromium/blob/main/chrome/browser/resources/bluetooth_internals/bluetooth_internals.ts#L100-L137)
+   independently of the dashboard. If it connects, inspect the services to
+   compare with the dashboard's configured UUIDs. If it also reports
+   `UNSUPPORTED_DEVICE`, the failure reproduces outside dashboard code; focus
+   further investigation on the selected device entry and browser/macOS
+   Bluetooth state. Duplicate names need separate inspection. A blue service
+   spinner alone does not establish that a connection is still retrying:
+   [the service-list error path can leave it visible](https://github.com/chromium/chromium/blob/main/chrome/browser/resources/bluetooth_internals/service_list.ts#L49-L77).
+4. Select **Stop Scan** after capturing the advertisement values if discovery
+   is still running. A Mac's Chrome address can differ from Qring's MAC because
+   [Chromium derives BLE addresses from CoreBluetooth identities](https://github.com/chromium/chromium/blob/main/device/bluetooth/bluetooth_low_energy_device_mac.mm#L40-L65).
+   An address difference alone does not identify a different ring.
+
+If a fresh diagnostic records `connectionRequest.discovery: "all"`, a selected
+device, and **Connecting to ring / NetworkError / Unsupported device.**, the
+unrestricted chooser reached selection but GATT setup failed before any service
+lookup or sensor command. The configured UART UUIDs have not yet been tested by
+that attempt. Changing command packets cannot address this failure stage.
+
+If the isolated probe also selects the ring successfully and immediately
+reports **Unsupported device** on **Connect GATT**, the failure reproduces
+without the dashboard or its ring commands. One concrete macOS cause is a
+remembered native device entry being represented by Chromium's Classic-device
+object: in
+[Chrome 158.0.8127.18, that object's GATT method immediately returns unsupported](https://github.com/chromium/chromium/blob/6449d9f9a6a906edff724b7b220199b3fde4615c/device/bluetooth/bluetooth_classic_device_mac.mm#L187-L191).
+The same build
+[imports macOS paired devices into those objects](https://github.com/chromium/chromium/blob/6449d9f9a6a906edff724b7b220199b3fde4615c/device/bluetooth/bluetooth_adapter_mac.mm#L604-L614).
+This is evidence for investigating the selected native entry, not proof that
+the physical AERO uses Classic Bluetooth or that its firmware lacks GATT.
+
+For this specific case, perform one targeted comparison:
+
+1. Fully quit Chrome.
+2. In **Mac System Settings → Bluetooth**, use **Forget This Device** for the
+   relevant **COLMI AERO** entries. This removes the Mac's saved ring pairing,
+   which is separate from unbinding the ring in iPhone Qring or revoking a
+   website permission. Limit this action to the intended ring entries.
+3. With phone Bluetooth off, reopen Chrome and select the freshly discovered
+   ring from the isolated probe's webpage, then select **Connect GATT**. Let the
+   webpage perform selection after forgetting rather than first connecting the
+   ring through Mac Bluetooth settings.
+4. Retain the new probe result. Removing a remembered entry is a controlled
+   recovery test, not a guarantee of a successful BLE connection. If the same
+   failure persists, compare a Mac-native BLE connection as described below.
+
+Web Bluetooth has no request option that forces a particular macOS transport
+object. Service filters narrow the chooser but do not independently prove that
+an entry is a fresh BLE advertisement. A Chrome build number can also appear
+in multiple release channels; confirm its channel before labelling it Beta.
+
+For a Mac-native comparison, use
+[LightBlue by Punch Through](https://apps.apple.com/us/app/lightblue/id557428110)
+on the same Mac, with the dashboard disconnected and phone Bluetooth off. Its
+current Mac version requires macOS 13.3 or later; check the actual OS version in
+**About This Mac**, rather than inferring it from Chrome's compatibility user
+agent. [LightBlue supports scanning, connecting, and browsing GATT services](https://punchthrough.com/lightblue/).
+Connect to the intended AERO and record either its service/characteristic UUIDs
+or the exact native connection error. A successful native connection directs
+further investigation toward Chromium's connection path; a native failure
+requires the corresponding macOS error. A native success alone does not verify
+Qring command compatibility or AERO raw-motion decoding.
+
+- **"Must be handling a user gesture"**: device selection must start from a
+  click on **Connect Ring**. Background retries reuse the previously selected
+  device and must not call `requestDevice()`.
+- **"GATT write not supported"**: the browser could not perform the characteristic
+  write. This does not by itself establish that a step command is unsupported by
+  the firmware. The service logs the ring's advertised write capabilities and
+  uses the corresponding write method. A failed optional request appears as a
+  dismissible message while the dashboard stays visible.
+
+Connection diagnostics are downloadable on a failed connection as well as in
+**Advanced** after success. They include the selected name/profile, opaque
+browser device ID, browser/platform information, requested model and discovery
+mode in `connectionRequest`, failure stage, and original browser error. The
+request is retained even when the chooser closes without a selection; a null
+browser device ID and **Selecting device** stage distinguish that attempt from
+a GATT connection failure. The `protocol` UUIDs are the dashboard's configured targets, not
+proof that those services were discovered. Null characteristic properties and
+an empty notification list after a failure at **Connecting to ring** mean setup
+never reached those steps; they do not establish missing sensor support. The
+browser ID is not the ring's Qring MAC address; on macOS a
+CoreBluetooth identity is used, so an Android/Qring MAC cannot select the device
+directly through Web Bluetooth. Physical testing must run on the computer whose
+Bluetooth adapter is near the ring; a remote Ubuntu server cannot operate a
+MacBook's Bluetooth adapter without a separate connection to that local client.
+
+For persistent drops, open the browser console and `chrome://bluetooth-internals`
+on the computer running the browser. Record the first error before
+**"Ring disconnected"**, the ring model/firmware, and its logged write
+capabilities. Later reconnect errors do not explain the initial link loss.
+
+When Next.js runs on a remote server, Web Bluetooth uses the Bluetooth adapter
+of the computer running the browser. Keep the ring near that computer. An SSH
+tunnel serving the app at `http://localhost:3000` allows local browser access;
+remote access otherwise requires HTTPS for Web Bluetooth.
 
 ## Using the Dashboard
 
@@ -400,7 +679,7 @@ Now that you're set up:
 #### "Connection lost"
 - Check distance to ring
 - Check battery level
-- Refresh and reconnect
+- Wait for automatic recovery, or select **Reconnect** after retries stop
 
 ## Tips for Best Experience
 
