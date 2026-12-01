@@ -1,0 +1,352 @@
+{
+  "version": "V1.1",
+  "base": "V1.0",
+  "label": "HOPE V1.1: identity, no invented health values, factory commands off",
+  "patches": [
+    {
+      "id": "identity-dis-fw",
+      "va": "0x7d580",
+      "expect_ascii": "RF20_2.00.36_",
+      "new_ascii": "HOPE_V1.1____",
+      "why": "DIS firmware revision reads HOPE_V1.1____260709. Same 19-byte length; the 0x93 version reply keeps reading '260709' at 0x7d58d and is unchanged"
+    },
+    {
+      "id": "disable-0xC4-erase",
+      "va": "0x284dc",
+      "expect": "67840200",
+      "new": "7b820200",
+      "why": "dispatch table C entry for 0xC4 (flash/settings erase + reset, bond clear) now points at the generic 'not supported' reply (0x2827a, key|0x80 EE)"
+    },
+    {
+      "id": "disable-0xCD-memory",
+      "va": "0x28500",
+      "expect": "55860200",
+      "new": "7b820200",
+      "why": "dispatch table C entry for 0xCD  now points at the generic 'not supported' reply"
+    },
+    {
+      "id": "disable-0xFE-0xFF",
+      "va": "0x2850e",
+      "expect": "aad9",
+      "new": "00bf",
+      "asm_before": [
+        "bls #0x28466"
+      ],
+      "asm_after": [
+        "nop"
+      ],
+      "why": "0xFE (writes synthetic sleep records) and 0xFF (factory wipe) are no longer queued; they fall through to the generic 'not supported' reply"
+    },
+    {
+      "id": "disable-0xC6-wipe",
+      "va": "0x284e4",
+      "expect": "67840200",
+      "new": "7b820200",
+      "why": "dispatch table C entry for 0xC6: 'C6 6C' runs the same data wipe as 0xFF (FUN_00028f64 + FUN_00029384) and reboots, unauthenticated; now the generic 'not supported' reply (found by the independent review)"
+    },
+    {
+      "id": "F1-no-blood-pressure",
+      "va": "0x2c1cc",
+      "expect": "0cd9",
+      "new": "0ce0",
+      "asm_before": [
+        "bls #0x2c1e8"
+      ],
+      "asm_after": [
+        "b #0x2c1e8"
+      ],
+      "why": "0x69 types 2/5: never compute blood pressure (FUN_00023908 builds SBP/DBP from HR + rand(); the ring has no BP sensor). SBP/DBP bytes stay 0"
+    },
+    {
+      "id": "F2-no-95-98-fill",
+      "va": "0x2c28a",
+      "expect": "98d9",
+      "new": "98e7",
+      "asm_before": [
+        "bls #0x2c1be"
+      ],
+      "asm_after": [
+        "b #0x2c1be"
+      ],
+      "why": "0x69 live frame: a missing value (SpO2 0, blood sugar always, HR > 220) stays 0 instead of rand()&3 + 95"
+    },
+    {
+      "id": "F3a-live-stress-hrv",
+      "va": "0x2c23a",
+      "expect": "1e30",
+      "new": "0020",
+      "asm_before": [
+        "adds r0, #0x1e"
+      ],
+      "asm_after": [
+        "movs r0, #0"
+      ],
+      "why": "0x69 types 8/10 in the 50-60 s window: an out-of-range or missing stress/HRV is sent as 0, not rand()%10 + 30"
+    },
+    {
+      "id": "F3b-hrv-timeout-stops",
+      "va": "0x2c304",
+      "expect": "37f062ff",
+      "new": "25e000bf",
+      "asm_before": [
+        "bl #0x641cc"
+      ],
+      "asm_after": [
+        "b #0x2c352",
+        "nop"
+      ],
+      "why": "0x69 type 10 after 120 s with no HRV: stop the measurement (existing stop path 0x2c352) instead of sending rand()%10 + 30"
+    },
+    {
+      "id": "F3c-hrv-out-of-range-stops",
+      "va": "0x2c322",
+      "expect": "37f053ff",
+      "new": "16e000bf",
+      "asm_before": [
+        "bl #0x641cc"
+      ],
+      "asm_after": [
+        "b #0x2c352",
+        "nop"
+      ],
+      "why": "0x69 type 10 after 60 s with an HRV outside 10..100: stop with no value instead of substituting rand()%10 + 30"
+    },
+    {
+      "id": "F4a-live-temp-keep-real",
+      "va": "0x2c256",
+      "expect": "9528",
+      "new": "0028",
+      "asm_before": [
+        "cmp r0, #0x95"
+      ],
+      "asm_after": [
+        "cmp r0, #0"
+      ],
+      "why": "0x69 type 11: any real temperature (cache 1..249) is sent as measured; V1.0 replaced everything up to 34.9 C"
+    },
+    {
+      "id": "F4b-live-temp-no-fill",
+      "va": "0x2c26c",
+      "expect": "6038",
+      "new": "0020",
+      "asm_before": [
+        "subs r0, #0x60"
+      ],
+      "asm_after": [
+        "movs r0, #0"
+      ],
+      "why": "0x69 type 11 with no reading: value 0 (= no reading in this encoding) instead of a random 36.0..36.9 C"
+    },
+    {
+      "id": "F5-stored-temp-no-fill",
+      "va": "0x2ce04",
+      "expect": "37f0e2f9",
+      "new": "ede700bf",
+      "asm_before": [
+        "bl #0x641cc"
+      ],
+      "asm_after": [
+        "b #0x2cde2",
+        "nop"
+      ],
+      "why": "scheduled temperature with no reading after 50 s: stop without a record (existing stop path) instead of storing a random 36.0..36.9 C"
+    },
+    {
+      "id": "F6-stored-spo2-no-fill",
+      "va": "0x2cf54",
+      "expect": "37f03af9",
+      "new": "e7e700bf",
+      "asm_before": [
+        "bl #0x641cc"
+      ],
+      "asm_after": [
+        "b #0x2cf26",
+        "nop"
+      ],
+      "why": "scheduled SpO2 with no result after 65 s: stop without a record instead of storing a random 93..99 %"
+    },
+    {
+      "id": "F7a-stored-hrv-out-of-range",
+      "va": "0x2d0c4",
+      "expect": "37f082f8",
+      "new": "0ae000bf",
+      "asm_before": [
+        "bl #0x641cc"
+      ],
+      "asm_after": [
+        "b #0x2d0dc",
+        "nop"
+      ],
+      "why": "scheduled HRV outside 10..100: stop without a record instead of storing rand()%10 + 30"
+    },
+    {
+      "id": "F7b-stored-hrv-no-fill",
+      "va": "0x2d0f4",
+      "expect": "37f06af8",
+      "new": "f2e700bf",
+      "asm_before": [
+        "bl #0x641cc"
+      ],
+      "asm_after": [
+        "b #0x2d0dc",
+        "nop"
+      ],
+      "why": "scheduled HRV with no result after 60 s: stop without a record instead of storing rand()%10 + 30"
+    },
+    {
+      "id": "F8a-stored-stress-out-of-range",
+      "va": "0x2d288",
+      "expect": "36f0a0ff",
+      "new": "0ae000bf",
+      "asm_before": [
+        "bl #0x641cc"
+      ],
+      "asm_after": [
+        "b #0x2d2a0",
+        "nop"
+      ],
+      "why": "scheduled stress outside 10..100: stop without a record instead of storing rand()%10 + 30"
+    },
+    {
+      "id": "F8b-stored-stress-no-fill",
+      "va": "0x2d2b8",
+      "expect": "36f088ff",
+      "new": "f2e700bf",
+      "asm_before": [
+        "bl #0x641cc"
+      ],
+      "asm_after": [
+        "b #0x2d2a0",
+        "nop"
+      ],
+      "why": "scheduled stress with no result after 50 s: stop without a record instead of storing rand()%10 + 30"
+    },
+    {
+      "id": "F9-stored-hr-no-reading",
+      "va": "0x2cb6e",
+      "expect": "0f4b",
+      "new": "e0e7",
+      "asm_before": [
+        "ldr r3, [pc, #0x3c]"
+      ],
+      "asm_after": [
+        "b #0x2cb32"
+      ],
+      "why": "scheduled HR below 40 (no valid result; valid HR needs > 50) ends the measurement with no record and no HR-alarm count; V1.0 stored last HR + rand()%10 here, and passing 0 on would count as a low-HR alarm (key 0x3A)"
+    },
+    {
+      "id": "F10-no-stale-hr",
+      "va": "0x2f31a",
+      "expect": "0cbf9878187b",
+      "new": "0cbf98780020",
+      "asm_before": [
+        "ite eq",
+        "ldrbeq r0, [r3, #2]",
+        "ldrbne r0, [r3, #0xc]"
+      ],
+      "asm_after": [
+        "ite eq",
+        "ldrbeq r0, [r3, #2]",
+        "movne r0, #0"
+      ],
+      "why": "HR getter FUN_0002f314 returns 0 unless the current result is valid (state 2); V1.0 returned the last-ever HR, which the scheduled HR stored with a new timestamp"
+    },
+    {
+      "id": "F11a-realtime-hr-no-jitter",
+      "va": "0x2c3e4",
+      "expect": "37f0f2fe",
+      "new": "012000bf",
+      "asm_before": [
+        "bl #0x641cc"
+      ],
+      "asm_after": [
+        "movs r0, #1",
+        "nop"
+      ],
+      "why": "realtime HR (type 6): rand()%3 - 1 jitter becomes 0, the value sent is the algorithm HR"
+    },
+    {
+      "id": "F11b-realtime-hr-no-jitter",
+      "va": "0x2c490",
+      "expect": "37f09cfe",
+      "new": "012000bf",
+      "asm_before": [
+        "bl #0x641cc"
+      ],
+      "asm_after": [
+        "movs r0, #1",
+        "nop"
+      ],
+      "why": "as F11a, second site"
+    },
+    {
+      "id": "F11c-realtime-hr-no-jitter",
+      "va": "0x2c4fe",
+      "expect": "37f065fe",
+      "new": "012000bf",
+      "asm_before": [
+        "bl #0x641cc"
+      ],
+      "asm_after": [
+        "movs r0, #1",
+        "nop"
+      ],
+      "why": "as F11a, third site"
+    },
+    {
+      "id": "F11d-realtime-hr-no-jitter",
+      "va": "0x2c5e6",
+      "expect": "37f0f1fd",
+      "new": "012000bf",
+      "asm_before": [
+        "bl #0x641cc"
+      ],
+      "asm_after": [
+        "movs r0, #1",
+        "nop"
+      ],
+      "why": "as F11a, fourth site (divisor r4 = 3 on this path)"
+    },
+    {
+      "id": "F13-no-random-sleep",
+      "va": "0x45f6a",
+      "expect": "21b9",
+      "new": "0021",
+      "asm_before": [
+        "cbnz r1, #0x45f76"
+      ],
+      "asm_after": [
+        "movs r1, #0"
+      ],
+      "why": "sleep block builder FUN_00045f60 always returns the all-zero 'no sleep data' block: V1.0 sleep stages (light/deep/REM/awake) are drawn by rand() in FUN_00044e3c with no sensor input. Covers stored and live sleep reads"
+    },
+    {
+      "id": "F14-raw-skin-temperature",
+      "va": "0x2f852",
+      "expect": "b3f5b47f",
+      "new": "0ae000bf",
+      "asm_before": [
+        "cmp.w r3, #0x168"
+      ],
+      "asm_after": [
+        "b #0x2f86a",
+        "nop"
+      ],
+      "why": "temperature cache gets the measured CT7117 value (+ calibration offset); V1.0 squeezed 28..36 C into 36.0..37.0 C and added 1.0 C above 36 C"
+    },
+    {
+      "id": "F15-stop-reply-no-stale-spo2",
+      "va": "0x2c822",
+      "expect": "00f04bfb",
+      "new": "002000bf",
+      "asm_before": [
+        "bl #0x2cebc"
+      ],
+      "asm_after": [
+        "movs r0, #0",
+        "nop"
+      ],
+      "why": "0x6A stop reply for SpO2 carries 0: the SpO2 cache is not cleared at start, so V1.0 could repeat an old value; the live 0x69 frames carry the real SpO2"
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "originalInputHashesUnchanged": true,
+  "verifiedDerivedRows": 1598,
+  "originalColumnsPreservedExactly": true,
+  "knownVectorChecks": "3-4-5 magnitude, +Z tilt, negative-X tilt, zero-vector blank angles",
+  "noGyroOrSensorTimeInvented": true
+}

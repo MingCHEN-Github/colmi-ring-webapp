@@ -1,0 +1,18 @@
+{
+  "version": "V1.0",
+  "label": "Colmi original, RF20 base",
+  "file": "RF20_V2.0_2.00.36_260709.bin",
+  "sha256": "08b9e5fe5949bd7cb6630790c690f07400a51badeb4a9835a4bb687c4449e0d2",
+  "size": 472397,
+  "base": null,
+  "container": {
+    "version": "RF20_2.00.36_260709",
+    "model": "RF20_V2.0"
+  },
+  "created": "2026-11-26",
+  "source": "fw/RF20_V2.0.bin as supplied by Colmi (OEM)",
+  "changes": [
+    "Unmodified. Known-good baseline and restore image."
+  ],
+  "notes": []
+}

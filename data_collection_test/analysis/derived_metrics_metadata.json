@@ -1,0 +1,18 @@
+{
+  "input": "hope-raw-1796086164100.csv",
+  "input_sha256": "eca29e65d513899251330e0bdaa68180f2b2279a6157f4976e51b7d3aa6beaa2",
+  "output": "hope-accel-derived.csv",
+  "output_sha256": "226ff9058a794ff7a4d2a3e932c260e05601a5f03638f377dd777ede53172d3a",
+  "rows": 1598,
+  "magnitude_formula": "sqrt(x_counts^2 + y_counts^2 + z_counts^2)",
+  "inclination_formula": "degrees(atan2(axis, sqrt(other_axis_1^2 + other_axis_2^2)))",
+  "limits": [
+    "Magnitude remains in native counts; no g or m/s^2 calibration is applied.",
+    "Inclination describes the measured acceleration vector, not verified dynamic device attitude.",
+    "Gravity-based tilt interpretation requires quasi-static motion and calibrated axes.",
+    "Inclinations are not Euler roll/pitch/yaw, gyroscope angular velocity, or body posture.",
+    "No gyro channels, sensor timestamps, sample frequency or interpolated samples are created.",
+    "Original source columns and host timing strings are preserved exactly.",
+    "A zero-length acceleration vector produces blank inclination fields."
+  ]
+}

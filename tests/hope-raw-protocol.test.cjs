@@ -27,6 +27,8 @@ function loadTypeScript(filename) {
 
 const {
   HOPE_RAW_FIRMWARE_SHA256,
+  HOPE_DEV_RAW_FIRMWARE_SHA256,
+  getHopeRawFirmwareProfile,
   isHopeRawFirmware,
   createHopeRawStopPacket,
   createHopeRawStartPacket,
@@ -35,6 +37,7 @@ const {
 } = loadTypeScript(path.resolve(__dirname, '../lib/hope-raw-protocol.ts'));
 
 const identity = { hardwareRevision: 'RF20_V2.0', firmwareRevision: 'HOPE_V1.1____260709' };
+const devIdentity = { hardwareRevision: 'RF20_V2.0', firmwareRevision: 'HOPE_Vdev____260709' };
 
 function checksum(bytes) {
   bytes[15] = bytes.subarray(0, 15).reduce((sum, byte) => sum + byte, 0) & 255;
@@ -59,8 +62,9 @@ function record(bytes, overrides = {}) {
   };
 }
 
-test('firmware provenance is the complete hash of the inspected supplied binary', () => {
+test('firmware provenance preserves separate complete hashes for the inspected V1.1 and DEV1 binaries', () => {
   assert.equal(HOPE_RAW_FIRMWARE_SHA256, '949cc552cead34b65c09fd8cf9c6134e79836d86aaf34be93cf84cc88a568f67');
+  assert.equal(HOPE_DEV_RAW_FIRMWARE_SHA256, '204b0b8cf9eb75a1c350cae6cd3ce35b4ad6dd74dee2774251e08cb7932873ec');
 });
 
 test('the raw profile matches both exact runtime identity strings', () => {
@@ -74,6 +78,25 @@ test('the raw profile matches both exact runtime identity strings', () => {
     { ...identity, hardwareRevision: null },
     { ...identity, firmwareRevision: null },
   ]) assert.equal(isHopeRawFirmware(unsupported), false);
+});
+
+test('the exact inspected development revision stays distinct from V1.1 and unrelated firmware', () => {
+  assert.equal(getHopeRawFirmwareProfile(identity), 'inspected');
+  assert.equal(getHopeRawFirmwareProfile(devIdentity), 'inspected-dev');
+  assert.equal(isHopeRawFirmware(devIdentity), true);
+  for (const unsupported of [
+    { ...devIdentity, hardwareRevision: 'RF20CA_V2.0' },
+    { ...devIdentity, hardwareRevision: null },
+    { ...devIdentity, firmwareRevision: 'HOPE_Vdev____260710' },
+    { ...devIdentity, firmwareRevision: 'HOPE_Vdev___260709' },
+    { ...devIdentity, firmwareRevision: 'HOPE_Vdev____260709 ' },
+    { ...devIdentity, firmwareRevision: 'HOPE_V2.0____260709' },
+    { ...devIdentity, firmwareRevision: 'RF20CA_2.00.02_260825' },
+    { ...devIdentity, firmwareRevision: null },
+  ]) {
+    assert.equal(getHopeRawFirmwareProfile(unsupported), null);
+    assert.equal(isHopeRawFirmware(unsupported), false);
+  }
 });
 
 test('start and stop use C9 payload 63 and 00 with exact additive checksums', () => {
@@ -158,6 +181,27 @@ test('CSV retains all-zero samples and repeated values', () => {
   assert.equal(csv.trimEnd().split('\n').length, 5);
   assert.match(csv, /1795502112992,12\.75,0,0,0,0,0\n1795502112992,12\.75,0,1,0,0,0/);
   assert.match(csv, /1795502112992,12\.75,1,0,0,0,0\n1795502112992,12\.75,1,1,0,0,0/);
+});
+
+test('development firmware CSV decodes only valid RX frames and preserves the original recording metadata', () => {
+  const capture = {
+    device: { name: 'R20_83D1', model: 'unknown', ...devIdentity },
+    browserDeviceId: 'development-ring-browser-id',
+    records: [
+      record(createHopeRawStartPacket(), { direction: 'tx' }),
+      record(rawPacket([-1, 2, -3, 4, -5, 6])),
+    ],
+  };
+  const before = JSON.parse(JSON.stringify(capture));
+  const csv = hopeRawCaptureToCsv(capture);
+  assert.equal(csv, [
+    'host_received_at_ms,host_elapsed_ms,packet_index,sample_in_packet,x_counts,y_counts,z_counts',
+    '1795502112992,12.75,1,0,-1,2,-3',
+    '1795502112992,12.75,1,1,4,-5,6',
+    '',
+  ].join('\n'));
+  assert.deepEqual(capture, before);
+  assert.equal(capture.device.firmwareRevision, 'HOPE_Vdev____260709');
 });
 
 test('CSV rejects unsupported identities and missing or invalid capture sources', () => {

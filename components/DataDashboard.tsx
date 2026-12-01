@@ -540,7 +540,7 @@ export function DataDashboard({ ringService, onDisconnect }: DataDashboardProps 
       <h3 className="font-semibold text-amber-900 dark:text-amber-200">Raw motion unavailable</h3>
       <p className="mt-2 text-sm text-amber-800 dark:text-amber-300">
         {hopeRawSupported
-          ? 'HOPE native acceleration counts are available in Sensors. The motion trainer, drawing, and pointer tools require verified scale, axis conventions, and sample timing. Gyroscope output has not been established.'
+          ? 'Use the HOPE raw acceleration test in Sensors. The motion trainer, drawing, and pointer tools require verified scale, axis conventions, and sample timing. Gyroscope output has not been established.'
           : 'This ring’s continuous acceleration and gyroscope formats have not been verified. The motion trainer, drawing, and pointer tools need those samples. Health and battery requests remain available. AERO gesture events can be investigated separately with the event test and packet recorder.'}
       </p>
     </div>

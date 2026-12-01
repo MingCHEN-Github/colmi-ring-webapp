@@ -215,19 +215,33 @@ Stock AERO continuous raw motion is not established. The inspected HOPE custom b
 
 #### Testing the HOPE custom firmware
 
-This test is restricted to hardware **`RF20_V2.0`** and runtime firmware **`HOPE_V1.1____260709`**, as reported by your flashed ring and found in `HOPE_V1.1_oursigned.bin`. The binary's outer package label is `RF20_2.00.38_261126`; it differs from the runtime revision used by the dashboard. This test does not establish a raw interface for stock `RF20CA` AERO firmware.
+This test is restricted to hardware **`RF20_V2.0`** and two exact runtime revisions: **`HOPE_V1.1____260709`**, found in `HOPE_V1.1_oursigned.bin`, and **`HOPE_Vdev____260709`**, now inspected in the supplied `HOPE_DEV1_oursigned.bin`. Their outer package labels are `RF20_2.00.38_261126` and `RF20_2.00.36_260709`, respectively; the dashboard uses the runtime revision reported by the ring. This test does not establish a raw interface for stock `RF20CA` AERO firmware.
 
-1. Refresh the dashboard and reconnect the flashed ring. Keep other Bluetooth clients disconnected.
+The connected ring named `R20_83D1` reports Vdev, matching the runtime string in DEV1. The C9 control and raw frame code are unchanged from V1.1; six acquisition timer arguments change from 800 to 100 ms and some sensor register values change. The 100 ms FIFO read interval is not the sensor sample period. The panel now states **C9 protocol confirmed by static analysis**. Physical reception, scale, axes and sample timing still require validation. An unknown model or renamed ring does not prevent the panel from appearing when this exact hardware/revision pair matches.
+
+1. Restart the development server with `npm run dev` after stopping an older instance. Hard-refresh Chrome on the Mac (**Command–Shift–R**) and reconnect the flashed ring. Keep other Bluetooth clients disconnected. Confirm `RF20_V2.0` / `HOPE_Vdev____260709` in Advanced for DEV1.
 2. Open **Sensors** or **Advanced**, and find **HOPE custom firmware: raw acceleration test**. If absent, check the exact hardware and firmware revisions in Advanced.
 3. Download any earlier recording, then click **Start packet recording** in the HOPE panel. Recording alone sends no commands and does not enable raw motion.
-4. Click **Start HOPE raw test**. The dashboard stops other active tests/measurements and sends `C9 00` followed by `C9 63`. The firmware sends no acknowledgement for these commands; **waiting** means the start request completed, while **streaming** requires valid received `C9` frames.
+4. Click **Start HOPE raw test**. The dashboard stops other active tests/measurements and sends `C9 00` followed by `C9 63`. Both inspected builds send no acknowledgement for these commands; **waiting** means the start request completed, while **streaming** requires received frames matching the `C9` format.
 5. Hold the ring still for about five seconds, then gently rotate and move it within the 30-second test. Watch **C9 packets**, **Acceleration samples**, and the two rows of native XYZ counts. Acquisition may change or pause at rest, so include movement before concluding that no stream is available.
 6. Click **Stop HOPE raw test**, then **Stop recording**. The test also attempts to stop after 30 seconds. Keep the page open until stopping completes. If the connection drops, the service retains a stop request for the same ring on reconnection; it does not restart streaming automatically.
 7. Download **packet JSON** and **XYZ CSV**. The JSON retains device identity and original frames. CSV contains valid received `C9` frames only, with two acceleration rows per frame. If CSV reports no valid samples, retain the JSON to diagnose the request and responses.
 
+The **C9 packets** and **Acceleration samples** counters identify the raw stream; the separate recording packet count includes health replies and transmitted commands too. For example, 100 valid C9 packets produce 200 sample rows in CSV. Check that values respond coherently to movement and orientation changes. A successful write or growing health-packet recording alone does not confirm raw acceleration reception.
+
+Files download to the computer running Chrome (the Mac's Downloads folder unless another destination is selected), not automatically to the Ubuntu server. Save both files before starting a new recording, which replaces the previous session. Each raw test attempts to stop after 30 seconds; recording may stop sooner on disconnection or capacity (10,000 packets / 1 MiB raw bytes). For another trial, download the current files and start a new recording and test. This is a bounded collection test rather than an unattended continuous logger.
+
+| CSV column | Meaning |
+| --- | --- |
+| `host_received_at_ms` | Browser wall-clock arrival time for the packet |
+| `host_elapsed_ms` | Monotonic elapsed host time since recording started |
+| `packet_index` | Original recording index, including skipped health/TX records |
+| `sample_in_packet` | First (`0`) or second (`1`) XYZ sample in wire order |
+| `x_counts`, `y_counts`, `z_counts` | Signed native accelerometer counts |
+
 The wire format is `C9 | X0 Y0 Z0 X1 Y1 Z1 | 00 00 | checksum`, where each axis is a signed little-endian 16-bit integer. These are two acceleration samples, not six acceleration/gyro axes. Repeating `C9 63` can disable the stream, which is why the dashboard resets it with `C9 00` first. `CA` is not the stop command in this image.
 
-The displayed values and CSV are native counts. Their physical scale, axis orientation, and individual sensor timestamps have not been established. Both samples in a packet retain the same browser arrival time in CSV; do not infer the sensor frequency or fall-detection thresholds from those times. The legacy g-based motion tools remain gated. This implementation has software tests; actual `C9` notifications must still be verified on the ring. [Static firmware evidence](docs/firmware/hope-v1.1-analysis.json) records the analyzed file hash and code locations. No firmware flashing is part of this test.
+The displayed values and CSV are native counts. Their physical scale, axis orientation, and individual sensor timestamps have not been established. Both samples in a packet retain the same browser arrival time in CSV; do not infer the sensor frequency or fall-detection thresholds from those times. The legacy g-based motion tools remain gated. This implementation has software tests; actual `C9` notifications must still be verified on the ring. [DEV1 firmware evidence](docs/firmware/hope-dev1-analysis.json) and [V1.1 evidence](docs/firmware/hope-v1.1-analysis.json) record the analyzed file hashes and code locations. No firmware flashing is part of this test.
 
 #### Investigating AERO gestures and motion
 

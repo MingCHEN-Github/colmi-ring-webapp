@@ -1,0 +1,327 @@
+{
+  "schemaVersion": 1,
+  "analyzedAt": "2026-12-01",
+  "method": "Read-only container validation, complete payload byte comparison, and ARM Thumb inspection of changed instructions and unchanged raw protocol paths",
+  "source": {
+    "file": "HOPE_DEV1_oursigned.bin",
+    "sizeBytes": 472400,
+    "sha256": "204b0b8cf9eb75a1c350cae6cd3ce35b4ad6dd74dee2774251e08cb7932873ec",
+    "modifiedOrFlashedByAnalysis": false
+  },
+  "identity": {
+    "hardwareRevision": "RF20_V2.0",
+    "runtimeFirmwareRevision": "HOPE_Vdev____260709",
+    "runtimeVersionStringFileOffset": "0x6d5d0",
+    "outerPackageVersion": "RF20_2.00.36_260709",
+    "scope": "Exact runtime identity enables the inspected-dev protocol profile regardless of advertised name or general model. Identity matching is not installed-image attestation."
+  },
+  "container": {
+    "magic": "0x81bdc3e5",
+    "length1": 472320,
+    "length2": 472320,
+    "checksum": "0x31cd644",
+    "lengthsAndChecksumValid": true,
+    "mcuboot": {
+      "magic": "0x96f3b83d",
+      "loadAddress": 0,
+      "headerSize": 2048,
+      "protectedTlvSize": 0,
+      "imageSize": 470120,
+      "flags": 0,
+      "version": [
+        0,
+        0,
+        0,
+        0
+      ],
+      "payloadStart": "0x850",
+      "payloadEnd": "0x734b8",
+      "payloadSha256": "1e3e7477971a8905ae7333d85a18af6c865eeaa167e6ffa47be0c82e9eda5757",
+      "headerAndPayloadSha256": "2b97f36b07acc5ca68f3e0c8a388546c878210607bccf3e79955e33a651997f9",
+      "sha256TlvMatches": true,
+      "tlvSize": 152,
+      "signatureVerification": "Not performed. No signing public key supplied."
+    }
+  },
+  "addressMapping": {
+    "virtualAddressEqualsFileOffsetPlus": "0xffb0",
+    "inferredMcubootSlotAddress": "0x10000",
+    "vectorAddress": "0x10800"
+  },
+  "comparisonToV1_1": {
+    "sourceFile": "HOPE_V1.1_oursigned.bin",
+    "sourceSha256": "949cc552cead34b65c09fd8cf9c6134e79836d86aaf34be93cf84cc88a568f67",
+    "payloadDifferenceByteCount": 28,
+    "payloadChangedRanges": [
+      {
+        "oldOffset": "0x1d6ed",
+        "newOffset": "0x1d6ed",
+        "endOffsetExclusive": "0x1d6f0",
+        "length": 3,
+        "oldHex": "f4 48 72",
+        "newHex": "f0 64 02"
+      },
+      {
+        "oldOffset": "0x1d71d",
+        "newOffset": "0x1d71d",
+        "endOffsetExclusive": "0x1d720",
+        "length": 3,
+        "oldHex": "f4 48 72",
+        "newHex": "f0 64 02"
+      },
+      {
+        "oldOffset": "0x1d93d",
+        "newOffset": "0x1d93d",
+        "endOffsetExclusive": "0x1d940",
+        "length": 3,
+        "oldHex": "f4 48 72",
+        "newHex": "f0 64 02"
+      },
+      {
+        "oldOffset": "0x1dca9",
+        "newOffset": "0x1dca9",
+        "endOffsetExclusive": "0x1dcac",
+        "length": 3,
+        "oldHex": "f4 48 72",
+        "newHex": "f0 64 02"
+      },
+      {
+        "oldOffset": "0x1ddcf",
+        "newOffset": "0x1ddcf",
+        "endOffsetExclusive": "0x1ddd2",
+        "length": 3,
+        "oldHex": "f4 48 72",
+        "newHex": "f0 64 02"
+      },
+      {
+        "oldOffset": "0x1de25",
+        "newOffset": "0x1de25",
+        "endOffsetExclusive": "0x1de28",
+        "length": 3,
+        "oldHex": "f4 48 72",
+        "newHex": "f0 64 02"
+      },
+      {
+        "oldOffset": "0x1e090",
+        "newOffset": "0x1e090",
+        "endOffsetExclusive": "0x1e091",
+        "length": 1,
+        "oldHex": "28",
+        "newHex": "4c"
+      },
+      {
+        "oldOffset": "0x1e0b2",
+        "newOffset": "0x1e0b2",
+        "endOffsetExclusive": "0x1e0b3",
+        "length": 1,
+        "oldHex": "02",
+        "newHex": "04"
+      },
+      {
+        "oldOffset": "0x46948",
+        "newOffset": "0x46948",
+        "endOffsetExclusive": "0x46949",
+        "length": 1,
+        "oldHex": "28",
+        "newHex": "4c"
+      },
+      {
+        "oldOffset": "0x4696a",
+        "newOffset": "0x4696a",
+        "endOffsetExclusive": "0x4696b",
+        "length": 1,
+        "oldHex": "02",
+        "newHex": "04"
+      },
+      {
+        "oldOffset": "0x6d519",
+        "newOffset": "0x6d519",
+        "endOffsetExclusive": "0x6d51c",
+        "length": 3,
+        "oldHex": "52 32 30",
+        "newHex": "44 45 56"
+      },
+      {
+        "oldOffset": "0x6d5d6",
+        "newOffset": "0x6d5d6",
+        "endOffsetExclusive": "0x6d5d9",
+        "length": 3,
+        "oldHex": "31 2e 31",
+        "newHex": "64 65 76"
+      }
+    ],
+    "verifiedUnchangedCode": [
+      {
+        "role": "command dispatcher and C9 handler",
+        "startVa": "0x2824c",
+        "endVaExclusive": "0x28634",
+        "byteIdenticalToV1_1": true,
+        "rangeSha256": "1c7922113e760110cde2499dc088b6328161e2df50049a3b1332261b02275075"
+      },
+      {
+        "role": "raw XYZ handling before timer restart",
+        "startVa": "0x2da1c",
+        "endVaExclusive": "0x2dc58",
+        "byteIdenticalToV1_1": true,
+        "rangeSha256": "cd8db1ba4a92578c6d5591765389b1a49a4a301d2508e9946321370db2507443"
+      },
+      {
+        "role": "16-byte packet builder",
+        "startVa": "0x55508",
+        "endVaExclusive": "0x55556",
+        "byteIdenticalToV1_1": true,
+        "rangeSha256": "dcdd8124616a1e7a9554ce132f3b8925dd55e63732abca4f50476a344db2d5de"
+      },
+      {
+        "role": "UART queue",
+        "startVa": "0x297d4",
+        "endVaExclusive": "0x29820",
+        "byteIdenticalToV1_1": true,
+        "rangeSha256": "b30fee390bb728af04c05b7ba0143be833e18d79fdc7a7e86ef31efca0862ae3"
+      },
+      {
+        "role": "UART queue drain",
+        "startVa": "0x29820",
+        "endVaExclusive": "0x298d0",
+        "byteIdenticalToV1_1": true,
+        "rangeSha256": "6424fbc65bca7c575d3897115b490c9d260def73bd3ddfeb4fd5976169794f23"
+      },
+      {
+        "role": "UART notify send",
+        "startVa": "0x278d0",
+        "endVaExclusive": "0x2790c",
+        "byteIdenticalToV1_1": true,
+        "rangeSha256": "b2e331d0dad490faac451a0b22acf148728d88bcdbc3e9c869f614667d935823"
+      },
+      {
+        "role": "sensor FIFO read",
+        "startVa": "0x2d750",
+        "endVaExclusive": "0x2d890",
+        "byteIdenticalToV1_1": true,
+        "rangeSha256": "ce3bfa83b164df003ae34990b49f495a8226e39fa1ec9c7f603955a31d280327"
+      },
+      {
+        "role": "sensor identity probe",
+        "startVa": "0x2d5c0",
+        "endVaExclusive": "0x2d5ec",
+        "byteIdenticalToV1_1": true,
+        "rangeSha256": "84ca5166d048dce6c2963b30f47e06d2b746e078adcf28d431dc2f204f64d0f9"
+      }
+    ]
+  },
+  "acquisitionChanges": {
+    "fifoReadTimerMs": {
+      "old": 800,
+      "new": 100,
+      "instructionVas": [
+        "0x2d69c",
+        "0x2d6cc",
+        "0x2d8ec",
+        "0x2dc58",
+        "0x2dd7e",
+        "0x2ddd4"
+      ]
+    },
+    "sensorConfigurationPatches": [
+      {
+        "register": "0x10",
+        "oldValue": "0x28",
+        "newValue": "0x4c",
+        "patchedByteVas": [
+          "0x2e040",
+          "0x568f8"
+        ]
+      },
+      {
+        "register": "0x09",
+        "oldValue": "0x02",
+        "newValue": "0x04",
+        "patchedByteVas": [
+          "0x2e062",
+          "0x5691a"
+        ]
+      }
+    ],
+    "limit": "FIFO read timer is not an individual sensor sample period. Runtime sensor identity, active configuration, range and sampling rate require physical verification. No fixed g conversion or Hz value is assigned."
+  },
+  "transport": {
+    "serviceUuid": "6e40fff0-b5a3-f393-e0a9-e50e24dcca9e",
+    "writeCharacteristicUuid": "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+    "notifyCharacteristicUuid": "6e400003-b5a3-f393-e0a9-e50e24dcca9e",
+    "commandDispatcherVa": "0x2824c",
+    "c9ControlBranchVa": "0x28512",
+    "rawSelectorRamAddress": "0x200122df",
+    "stopPacketHex": "c9 00 00 00 00 00 00 00 00 00 00 00 00 00 00 c9",
+    "startPacketHex": "c9 63 00 00 00 00 00 00 00 00 00 00 00 00 00 2c",
+    "startSequence": [
+      "stopPacketHex",
+      "startPacketHex"
+    ],
+    "selectorBehavior": "If selector is already 0x63, any C9 command clears it. Otherwise selector becomes request byte 1. C9 00 is an idempotent stop. Repeating C9 63 can turn streaming off.",
+    "commandAcknowledgement": "No acknowledgement is sent by the inspected C9 handler. Actual valid received C9 packets establish streaming.",
+    "caCommandIsStop": false,
+    "distinctFromGestureMode99": true
+  },
+  "rawFrame": {
+    "lengthBytes": 16,
+    "opcode": "0xc9",
+    "sampleCount": 2,
+    "measurement": "native acceleration counts",
+    "axisEncoding": "signed int16 little endian",
+    "axisByteOffsets": {
+      "x0": 1,
+      "y0": 3,
+      "z0": 5,
+      "x1": 7,
+      "y1": 9,
+      "z1": 11
+    },
+    "zeroPaddingByteOffsets": [
+      13,
+      14
+    ],
+    "checksum": "byte 15 = sum(bytes 0 through 14) modulo 256",
+    "preserveZeroAndRepeatedSamples": true,
+    "sensorTimestamps": false,
+    "sampleCounter": false,
+    "gyroscopeValuesInThisFrame": false
+  },
+  "dashboardBehavior": {
+    "display": "Separate HOPE native-count table in Sensors and Advanced; legacy g-based tools remain gated.",
+    "testDurationMs": 30000,
+    "stopOnReconnect": "Retains a stop obligation for the same ring after a lost or ambiguous write. Does not resume raw mode automatically.",
+    "packetRecording": "Passive; start recording before enabling the raw test. Includes original RX/TX bytes and host arrival times.",
+    "csv": "Decodes valid received C9 frames only. Each packet produces two XYZ rows with the same host arrival time. Original source packet index is retained; no sensor timestamps are invented.",
+    "profile": "inspected-dev",
+    "testDurationLimit": "30 seconds per explicit test; recording may stop sooner on disconnection or capacity."
+  },
+  "physicalValidation": {
+    "procedure": [
+      "Start packet recording before starting HOPE raw test.",
+      "Hold still briefly, then rotate and move the ring.",
+      "Require received valid C9 frames, two XYZ rows per frame, and counts that respond coherently to movement.",
+      "Stop raw test, stop recording, download original JSON and XYZ CSV to the browser computer.",
+      "Preserve original identity, raw bytes and host times; do not infer individual sample times, g, gyro or a sensor sample rate."
+    ],
+    "hardwareOperatedByAssistant": false,
+    "validatedUserCapture": {
+      "source": "../../data_collection_test/hope-raw-1796086162353.json",
+      "sourceSha256": "4208fcadd389915c359935c739a67967dfbbe04da694c732c539fcc087dc5e10",
+      "rawPackets": 799,
+      "nativeAccelerationSamples": 1598,
+      "csvRowsMatch": 1598,
+      "observedRawReceptionSpanMs": 19262.0,
+      "analysis": "../../data_collection_test/analysis/capture_summary.json",
+      "scope": "User-provided bytes confirm native C9 acceleration reception. This is not physical calibration, proven sampling rate, loss measurement, or gyro validation."
+    }
+  },
+  "unverified": [
+    "Exact installed sensor model and full-scale range",
+    "Counts-to-g conversion and sensor calibration",
+    "Native axis orientation relative to the ring",
+    "Sensor sampling frequency and individual sample times",
+    "Acquisition changes or pauses during inactivity",
+    "Any separate gyroscope stream",
+    "Fall-detection performance"
+  ]
+}

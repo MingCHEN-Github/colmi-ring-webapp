@@ -1,9 +1,12 @@
 import { makePacket } from './constants';
 
 /**
- * Raw acceleration protocol from the supplied HOPE_V1.1_oursigned.bin:
- * SHA256 949cc552cead34b65c09fd8cf9c6134e79836d86aaf34be93cf84cc88a568f67.
- * Supported runtime identity: RF20_V2.0 / HOPE_V1.1____260709.
+ * Raw acceleration protocol inspected in HOPE_V1.1_oursigned.bin and
+ * HOPE_DEV1_oursigned.bin; their complete SHA256 hashes are exported below.
+ * Runtime identities: RF20_V2.0 / HOPE_V1.1____260709 or HOPE_Vdev____260709.
+ * DEV1 retains the same C9 control, XYZ layout, checksum and UART path.
+ * Its FIFO read timers and some sensor configuration values differ;
+ * protocol compatibility does not establish a fixed sensor scale or rate.
  *
  * Static Thumb evidence (virtual addresses, file offset + 0xffb0):
  * - 0x2824c command dispatcher, 0x28512 C9 selector setter;
@@ -17,6 +20,7 @@ import { makePacket } from './constants';
  * matching is a compatibility guard, not verification of the installed binary.
  */
 export const HOPE_RAW_FIRMWARE_SHA256 = '949cc552cead34b65c09fd8cf9c6134e79836d86aaf34be93cf84cc88a568f67';
+export const HOPE_DEV_RAW_FIRMWARE_SHA256 = '204b0b8cf9eb75a1c350cae6cd3ce35b4ad6dd74dee2774251e08cb7932873ec';
 
 export interface HopeRawFirmwareIdentity {
   hardwareRevision: string | null;
@@ -33,9 +37,19 @@ export interface HopeRawPacket {
   samples: [HopeRawSample, HopeRawSample];
 }
 
+export type HopeRawFirmwareProfile = 'inspected' | 'inspected-dev';
+
+/** Exact test profiles, independent of advertised name or general ring model. */
+export function getHopeRawFirmwareProfile(info: HopeRawFirmwareIdentity): HopeRawFirmwareProfile | null {
+  if (info.hardwareRevision !== 'RF20_V2.0') return null;
+  if (info.firmwareRevision === 'HOPE_V1.1____260709') return 'inspected';
+  if (info.firmwareRevision === 'HOPE_Vdev____260709') return 'inspected-dev';
+  return null;
+}
+
+/** Matches inspected runtime profiles; not an attestation of the installed binary. */
 export function isHopeRawFirmware(info: HopeRawFirmwareIdentity): boolean {
-  return info.hardwareRevision === 'RF20_V2.0'
-    && info.firmwareRevision === 'HOPE_V1.1____260709';
+  return getHopeRawFirmwareProfile(info) !== null;
 }
 
 /** Forces the volatile raw selector off, including when already off. */
@@ -88,7 +102,7 @@ export function hopeRawCaptureToCsv(capture: HopeRawCapture): string {
     throw new Error('Invalid packet capture: a device identity and records array are required.');
   }
   if (!capture.device || !isHopeRawFirmware(capture.device)) {
-    throw new Error('Unsupported firmware identity: CSV decoding requires RF20_V2.0 / HOPE_V1.1____260709.');
+    throw new Error('Unsupported firmware identity: CSV decoding requires RF20_V2.0 with HOPE_V1.1____260709 or HOPE_Vdev____260709.');
   }
 
   const rows = ['host_received_at_ms,host_elapsed_ms,packet_index,sample_in_packet,x_counts,y_counts,z_counts'];

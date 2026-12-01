@@ -1,0 +1,168 @@
+{
+  "device": {
+    "name": "HOPE Ring",
+    "model": "unknown",
+    "hardwareRevision": "RF20_V2.0",
+    "firmwareRevision": "HOPE_Vdev____260709",
+    "softwareRevision": null
+  },
+  "connectionRequest": {
+    "model": "auto",
+    "discovery": "filtered"
+  },
+  "browserDeviceId": "baiCALRWhSZiYXlWNr84kA==",
+  "browser": {
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36",
+    "platform": "MacIntel",
+    "secureContext": true,
+    "bluetoothAvailable": true
+  },
+  "connectionStage": "Connected",
+  "lastConnectionFailure": null,
+  "forgetSupported": false,
+  "connected": true,
+  "protocol": {
+    "serviceUUID": "6e40fff0-b5a3-f393-e0a9-e50e24dcca9e",
+    "writeCharacteristicUUID": "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+    "notifyCharacteristicUUID": "6e400003-b5a3-f393-e0a9-e50e24dcca9e"
+  },
+  "writeProperties": {
+    "write": true,
+    "writeWithoutResponse": true
+  },
+  "notifyProperties": {
+    "notify": true,
+    "indicate": false
+  },
+  "lastConnectionError": null,
+  "recentNotifications": [
+    {
+      "receivedAt": 1796086088236,
+      "hex": "c9 25 12 4a ff 2c 06 4e 12 a5 ff 81 06 00 00 06"
+    },
+    {
+      "receivedAt": 1796086088236,
+      "hex": "c9 33 12 8a ff c9 06 23 12 c5 ff 9f 06 00 00 04"
+    },
+    {
+      "receivedAt": 1796086088236,
+      "hex": "c9 ea 11 a0 ff 83 06 e0 11 0a 00 5a 06 00 00 47"
+    },
+    {
+      "receivedAt": 1796086088236,
+      "hex": "c9 ed 11 51 00 b4 06 f1 11 77 00 fb 06 00 00 4c"
+    },
+    {
+      "receivedAt": 1796086088280,
+      "hex": "c9 26 12 47 01 db 06 46 12 da 01 d1 06 00 00 34"
+    },
+    {
+      "receivedAt": 1796086088282,
+      "hex": "c9 38 12 a8 02 99 06 dd 11 90 01 64 06 00 00 45"
+    },
+    {
+      "receivedAt": 1796086088326,
+      "hex": "c9 c2 11 d8 00 6d 06 c0 11 26 01 40 06 00 00 25"
+    },
+    {
+      "receivedAt": 1796086088326,
+      "hex": "c9 c7 11 56 01 0c 06 14 12 6f 02 fd 05 00 00 a3"
+    },
+    {
+      "receivedAt": 1796086088328,
+      "hex": "c9 08 12 2c 02 9b 06 df 11 db 01 70 06 00 00 f4"
+    },
+    {
+      "receivedAt": 1796086088328,
+      "hex": "c9 b9 11 60 01 15 06 ec 11 1e 01 bf 05 00 00 ef"
+    },
+    {
+      "receivedAt": 1796086088370,
+      "hex": "c9 00 12 ef 00 54 05 55 12 39 01 59 05 00 00 22"
+    },
+    {
+      "receivedAt": 1796086088462,
+      "hex": "c9 8e 12 79 01 79 05 fc 11 5d 01 75 04 00 00 45"
+    },
+    {
+      "receivedAt": 1796086088462,
+      "hex": "c9 83 11 1d 00 31 03 61 11 ef fe 07 03 00 00 17"
+    },
+    {
+      "receivedAt": 1796086088462,
+      "hex": "c9 e2 11 4a ff 12 03 70 12 54 00 99 03 00 00 8c"
+    },
+    {
+      "receivedAt": 1796086088462,
+      "hex": "c9 7e 12 fc ff ed 03 54 12 3e ff 91 03 00 00 7b"
+    },
+    {
+      "receivedAt": 1796086088505,
+      "hex": "c9 13 12 73 ff b1 02 ac 11 28 00 c5 01 00 00 be"
+    },
+    {
+      "receivedAt": 1796086088551,
+      "hex": "c9 84 11 06 01 41 01 6a 11 75 01 e6 00 00 00 7e"
+    },
+    {
+      "receivedAt": 1796086088552,
+      "hex": "c9 55 11 5d 01 ba 00 5c 11 f1 01 55 00 00 00 fb"
+    },
+    {
+      "receivedAt": 1796086088552,
+      "hex": "c9 ae 10 b9 01 f6 ff cb 10 46 00 e9 ff 00 00 3f"
+    },
+    {
+      "receivedAt": 1796086088552,
+      "hex": "c9 ca 10 4a 00 c8 ff ca 10 0b 02 78 ff 00 00 12"
+    },
+    {
+      "receivedAt": 1796086088594,
+      "hex": "c9 25 11 08 03 06 00 cf 11 b1 02 38 01 00 00 dc"
+    },
+    {
+      "receivedAt": 1796086088641,
+      "hex": "c9 93 11 ba 01 4b 01 6b 11 5c 01 69 00 00 00 b6"
+    },
+    {
+      "receivedAt": 1796086088642,
+      "hex": "c9 4a 11 7d 01 bc ff 40 11 d5 00 b6 ff 00 00 38"
+    },
+    {
+      "receivedAt": 1796086088642,
+      "hex": "c9 54 11 b3 00 a7 ff 69 11 ac 01 bc ff 00 00 69"
+    },
+    {
+      "receivedAt": 1796086088642,
+      "hex": "c9 3f 11 25 02 24 00 3f 11 9a 02 94 00 00 00 e4"
+    },
+    {
+      "receivedAt": 1796086088688,
+      "hex": "c9 36 11 30 03 d4 00 02 11 38 03 b3 00 00 00 18"
+    },
+    {
+      "receivedAt": 1796086088731,
+      "hex": "c9 bf 10 4d 02 e8 00 88 10 5b 02 4d 01 00 00 12"
+    },
+    {
+      "receivedAt": 1796086088731,
+      "hex": "c9 59 10 3a 04 53 01 22 10 b7 04 52 01 00 00 04"
+    },
+    {
+      "receivedAt": 1796086088731,
+      "hex": "c9 30 10 55 03 8a 01 21 10 56 03 81 01 00 00 f8"
+    },
+    {
+      "receivedAt": 1796086088775,
+      "hex": "c9 bf 0f d6 02 fe 00 93 0f 95 02 a1 00 00 00 47"
+    },
+    {
+      "receivedAt": 1796086088775,
+      "hex": "c9 4d 0f 8b 03 da 00 39 0f 50 04 e8 00 00 00 11"
+    },
+    {
+      "receivedAt": 1796086088776,
+      "hex": "c9 68 0e 99 04 43 00 56 0e 05 04 52 00 00 00 de"
+    }
+  ]
+}

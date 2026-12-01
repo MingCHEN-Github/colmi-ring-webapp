@@ -1,0 +1,108 @@
+{
+  "firmware": {
+    "path": "/SSD_LLM/colmi-ring-webapp/data_collection_test/HOPE_DEV1_oursigned.bin",
+    "sha256": "204b0b8cf9eb75a1c350cae6cd3ce35b4ad6dd74dee2774251e08cb7932873ec",
+    "runtime_identity": "RF20_V2.0 / HOPE_Vdev____260709",
+    "mapping": "VA = file offset + 0xffb0",
+    "method": "Read-only LLVM Thumb disassembly of DEV plus Ghidra decompilation of byte-identical V1.1 routines. No firmware modified or flashed."
+  },
+  "hardware_evidence": {
+    "probe_va": "0x2d5c0",
+    "probe_values": [
+      "0x6c",
+      "0x44"
+    ],
+    "actual_ring_sensor": "Not established by firmware image or hardware revision alone; code supports two sensor branches.",
+    "conditional_match": "The 0x6c branch matches ST LSM6DSO-family register/FIFO conventions and contains gyroscope tag handling. WHO_AM_I 0x6c is not a unique proof of exact sensor model. The alternate 0x44 branch is compatible with LIS2DW12-style acceleration-only acquisition; if that is the installed part it cannot produce gyro data.",
+    "physical_confirmation": "Read WHO_AM_I and sensor markings/BOM or get the existing boot diagnostic (the binary contains an acc_id log format). Confirm which branch executes before promising hardware gyro access."
+  },
+  "current_acceleration_stream": {
+    "enable": "UART opcode C9; force stop C9 00 before C9 63. The latter toggles off when already enabled.",
+    "enable_handler_va": "0x28512",
+    "worker_va": "0x2da1c",
+    "upload_va": "0x2db7c..0x2db84",
+    "packet_builder_va": "0x55508",
+    "layout": "16-byte frame: C9, two original acceleration XYZ int16 little-endian triplets (12 bytes), two zero bytes, additive checksum. The second triplet is a later acceleration sample, not gyro.",
+    "notification_uuid": "6e400003-b5a3-f393-e0a9-e50e24dcca9e",
+    "missing": "No gyroscope samples, per-sample sensor timestamp, or sequence/loss counter in C9."
+  },
+  "gyro_acquisition_configuration": {
+    "reset_va": "0x2df60 calls 0x56a50 with value1: read-modify-write register0x12 bit0 (SW_RESET for conditional LSM6DSO match), then polls via0x56a7e.",
+    "fast_acquisition_init": [
+      "0x568ec (called by0x2d644)",
+      "0x2e028 (called by0x2dd68)"
+    ],
+    "dev_register_writes": {
+      "sensor_bus_address": "0x6a",
+      "CTRL1_XL_0x10": "0x4c",
+      "FIFO_CTRL3_0x09": "0x04",
+      "FIFO_CTRL4_0x0a": "0x06",
+      "CTRL6_C_0x15": "0x10"
+    },
+    "precise_patch_vas": {
+      "0x2e040": "MOVS r3,#0x4c",
+      "0x568f8": "MOVS r3,#0x4c",
+      "0x2e062": "MOVS r3,#4",
+      "0x5691a": "MOVS r3,#4"
+    },
+    "CTRL2_G_0x11": "No gyro ODR/range enable is present in the inspected initialization paths after reset. Under the conditional LSM6DSO match its reset ODR is0 (power-down). Do not generalize this to every possible instruction path without further analysis.",
+    "gyro_FIFO_gate": "The explicit0x04 write to FIFO_CTRL3 sets low accelerometer batching nibble4 and high gyro batching nibble0. Under ST LSM6DSO semantics the gyro is not batched in FIFO, regardless of whether any other path powered it.",
+    "timer": "Six acquisition timer periods are100ms in DEV. That is host firmware FIFO drain scheduling, not an individual sensor timestamp."
+  },
+  "gyro_data_path": {
+    "read_driver_va": "0x56cb6 reads FIFO tag register0x78 and extracts TAG_SENSOR bits7..3.",
+    "wrapper_va": "0x2deec; TBB table0x2df36 remaps raw sensor type tags.",
+    "gyro_mapping": "Physical FIFO tag0x01 -> wrapper branch0x2df4e -> internal kind2; acceleration physical tag0x02 ->0x2df44 -> internal kind1.",
+    "reader_va": "0x2d750 copies kind1 into acceleration ring buffer; kind2 calls0x2d424 with the six original bytes.",
+    "gyro_buffer_va": "RAM0x2001324c,492-byte circular buffer, relative to sensor struct0x2001304e+0x1fe.",
+    "gyro_control_offsets": "Sensor struct+0x1f8 write index, +0x1fa index mirror, +0x1fc count capped82.",
+    "gyro_flag_va": "RAM0x200156fd set1 in0x2d424; only its store literal reference was found.",
+    "output_gap": "No consumer or BLE output for this gyro buffer was found. C9 worker reads only the first acceleration buffer. This is an existing gyro collector disconnected from current transport, not an established raw gyro stream.",
+    "timing_auxiliary": "Timestamp/auxiliary FIFO types map to internal kind3 and are not exported by the current C9 path."
+  },
+  "firmware_revision_requirements": [
+    "Confirm the actual sensor supports a gyroscope. An acceleration-only device needs different hardware for measured angular velocity.",
+    "In a dedicated raw IMU mode, explicitly enable gyro ODR/full-scale and gyro FIFO batching alongside acceleration. Read back registers, wait for valid gyro output, and disable/restore both sensors on stop.",
+    "Prevent normal motion-trigger/idle configuration from resetting the requested capture mode. Choose and report actual rates and ranges; adapt FIFO drain/overflow handling for both sensor streams.",
+    "Consume validated gyro FIFO entries and export them with acceleration. Define a new versioned frame/message; do not reinterpret existing C9 second-acceleration triplets as gyro.",
+    "Include sensor identity, channel/type, ranges/units, sequence numbers, and device timestamps or an explicit uniform sample clock. Preserve axis mapping and alignment of gyro/accel. Report FIFO/transport loss.",
+    "Update dashboard decoder/capture and verify stillness plus rotations about each axis. Angular velocity (degrees/s or rad/s) is different from orientation angles; orientation needs calibration and sensor fusion."
+  ],
+  "source_and_signing": {
+    "source_recovery": "Disassembly/decompilation can reconstruct selected functions and behavior, but cannot recover the original complete C source, comments, build configuration, SDK project, or signing private key. Prefer the teammate's buildable source or patch/build/sign scripts and matching Nordic/Zephyr SDK.",
+    "image_container": "Plaintext MCUboot image at file0x50, header0x800, payload0x72c68. TLV at0x734b8: SHA256(type0x10,length32), public key hash(type0x01,length32), ECDSA signature(type0x22,length72). Header+payload SHA256 matches stored TLV.",
+    "signature_limit": "Changing code requires regeneration of image hash/signature and outer OTA packaging through the team's authorized signing process. Existing signature does not survive edits. This app image does not establish what keys the physical bootloader trusts; filename oursigned does not prove arbitrary unsigned firmware is accepted."
+  },
+  "primary_sources": [
+    {
+      "url": "https://www.st.com/resource/en/datasheet/lsm6dso.pdf#page=44",
+      "supports": "FIFO_CTRL3 register0x09: high nibble BDR_GY and low nibble BDR_XL; gyro0 means not batched."
+    },
+    {
+      "url": "https://www.st.com/resource/en/datasheet/lsm6dso.pdf#page=50",
+      "supports": "CTRL2_G register0x11: ODR reset0 is power-down; independent gyro rate/range selection."
+    },
+    {
+      "url": "https://www.st.com/resource/en/datasheet/lsm6dso.pdf#page=87",
+      "supports": "FIFO tag0x01 gyro,0x02 acceleration,0x04 timestamp."
+    },
+    {
+      "url": "https://www.st.com/en/mems-and-sensors/lis2dw12.html",
+      "supports": "LIS2DW12 is a3-axis linear accelerometer."
+    },
+    {
+      "url": "https://raw.githubusercontent.com/STMicroelectronics/lis2dw12-pid/master/lis2dw12_reg.h",
+      "supports": "LIS2DW12 WHO_AM_I identification0x44."
+    },
+    {
+      "url": "https://docs.mcuboot.com/design.html",
+      "supports": "Image header, SHA256/keyhash/ECDSA TLVs and signed image format."
+    }
+  ],
+  "limits": [
+    "No physical sensor/register test was performed.",
+    "No exact sensor model is inferred solely from0x6c.",
+    "No firmware patches or flashing were performed.",
+    "Current observed acceleration packets cannot prove measured gyro access."
+  ]
+}

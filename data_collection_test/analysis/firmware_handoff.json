@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "preparedAt": "2026-12-01",
+  "firmware": {
+    "file": "../HOPE_DEV1_oursigned.bin",
+    "sha256": "204b0b8cf9eb75a1c350cae6cd3ce35b4ad6dd74dee2774251e08cb7932873ec",
+    "runtimeIdentity": "RF20_V2.0 / HOPE_Vdev____260709"
+  },
+  "verifiedCurrentCapture": {
+    "rawPackets": 799,
+    "accelerationSamples": 1598,
+    "csvRowsMatchOriginalPackets": true,
+    "channels": "Two successive native accelerometer XYZ triplets per C9 packet. Not position, not acceleration plus gyro."
+  },
+  "sourceProjectRequested": [
+    "Matching application source and exact commit",
+    "Board configuration/devicetree and motion sensor BOM",
+    "nRF Connect SDK/toolchain version and build instructions",
+    "Matching ELF and map files, if available",
+    "Team-controlled signing and firmware packaging procedure; keep private keys private"
+  ],
+  "requiredSourceChanges": [
+    {
+      "step": 1,
+      "change": "Expose sensor identity and current configuration as diagnostics.",
+      "reason": "Confirm installed gyro-capable hardware; the binary contains 0x6c and 0x44 alternatives. Export WHO_AM_I, device model, full-scale settings, ODR and firmware revision."
+    },
+    {
+      "step": 2,
+      "change": "Configure both acceleration and gyro acquisition and FIFO batching on supported hardware.",
+      "reason": "The inspected LSM6DSO-compatible branch resets the sensor, writes accelerometer configuration and FIFO_CTRL3=0x04; gyro sampling/batching is not enabled there. Use the matching primary driver and supported rates/ranges."
+    },
+    {
+      "step": 3,
+      "change": "Add an explicit continuous research capture mode.",
+      "reason": "Keep the chosen sampling configuration during the session; disable activity-dependent sensor sleep/rate changes for that mode, preserve normal low-power behavior outside it, and report FIFO overrun and queue loss."
+    },
+    {
+      "step": 4,
+      "change": "Collect and retain acceleration plus gyro from the tagged FIFO with device sample timing.",
+      "reason": "A separate gyro collector exists, but C9 exports only the acceleration buffer. Preserve per-sensor order/times; do not assume the latest acceleration and gyro FIFO entries are simultaneous."
+    },
+    {
+      "step": 5,
+      "change": "Define a new versioned BLE stream with sequence numbers and device timestamps.",
+      "reason": "Preserve the current C9 two-acceleration-sample protocol. Do not silently reinterpret the second triplet as gyro. Negotiate payload size or fragment/document frames if needed."
+    },
+    {
+      "step": 6,
+      "change": "Extend the dashboard decoder, calibrated export and recorder to match the new stream.",
+      "reason": "Store native counts, scales and original device times before computing g, m/s^2, degrees/s, magnitude or fused orientation. Add controlled longer recordings after the initial bounded test is validated."
+    },
+    {
+      "step": 7,
+      "change": "Build and sign with the existing authorized team procedure, then validate on a test ring.",
+      "reason": "Recalculate the inner image hash/signature and outer container fields through the build tools; checksums alone do not replace an accepted MCUboot signature. Retain a recovery process."
+    }
+  ],
+  "streamDataFields": [
+    "protocol_version",
+    "session_id",
+    "sample_sequence",
+    "device_sample_time",
+    "accel_x_counts",
+    "accel_y_counts",
+    "accel_z_counts",
+    "gyro_x_counts",
+    "gyro_y_counts",
+    "gyro_z_counts",
+    "status_or_loss_flags"
+  ],
+  "sessionMetadata": [
+    "sensor identity",
+    "acceleration and gyro full-scale/sensitivity",
+    "configured and measured sample timing",
+    "axis conventions",
+    "calibration/bias",
+    "firmware hash/revision",
+    "participant/session/activity/placement labels"
+  ],
+  "validation": [
+    "Six-position static acceleration calibration",
+    "Stationary gyro bias and controlled-axis rotations",
+    "Verify rates and alignment with device clock, not browser arrival times",
+    "Exercise FIFO/BLE backpressure and verify reported losses",
+    "Verify start/stop/disconnection and longer capture behavior",
+    "Collect finger-worn activity trials; waist-dataset thresholds are not ring validation"
+  ],
+  "sourceRecoveryLimit": "Disassembly and C-like decompilation recover useful logic, not the exact original source project, comments, build configuration, libraries, or private signing keys. Prefer the teammate source for revision.",
+  "status": "Handoff specification only; no six-axis firmware was built, signed or flashed."
+}

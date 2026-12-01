@@ -2,13 +2,16 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { ColmiRingService } from '../lib/colmi-ring-service';
-import { hopeRawCaptureToCsv } from '../lib/hope-raw-protocol';
+import { getHopeRawFirmwareProfile, hopeRawCaptureToCsv } from '../lib/hope-raw-protocol';
 
 export function HopeRawMotionPanel({ ringService, isConnected }: { ringService: ColmiRingService; isConnected: boolean }) {
   const [raw, setRaw] = useState(() => ringService.getHopeRawStatus());
   const [capture, setCapture] = useState(() => ringService.getPacketCaptureStatus());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const deviceInfo = ringService.getDeviceInfo();
+  const firmwareFile = getHopeRawFirmwareProfile(deviceInfo) === 'inspected-dev'
+    ? 'HOPE_DEV1_oursigned.bin' : 'HOPE_V1.1_oursigned.bin';
   const mounted = useRef(true);
   const operation = useRef(0);
 
@@ -65,9 +68,17 @@ export function HopeRawMotionPanel({ ringService, isConnected }: { ringService: 
     <section data-testid="hope-raw-motion" className="rounded-xl border border-blue-300 bg-white p-6 shadow-sm dark:border-blue-700 dark:bg-gray-800">
       <h3 className="text-lg font-semibold text-gray-900 dark:text-white">HOPE custom firmware: raw acceleration test</h3>
       <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
-        Available for RF20_V2.0 / HOPE_V1.1____260709. The supplied firmware contains a C9 stream with two
-        signed XYZ acceleration samples per packet. Values below are native sensor counts. Scale, axis orientation,
-        sensor sampling time, and gyroscope output have not been verified.
+        Connected firmware: {deviceInfo.hardwareRevision} / {deviceInfo.firmwareRevision}.
+      </p>
+      <p role="status" className="mt-2 text-sm text-blue-800 dark:text-blue-200">
+        C9 protocol confirmed by static analysis of {firmwareFile}.
+        Physical reception still needs verification on your ring. Record the original packets and compare
+        values during stillness and controlled movement.
+      </p>
+      <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
+        Both inspected builds contain a C9 stream with two signed XYZ acceleration samples per packet.
+        This test decodes that format as native sensor counts. Scale, axis orientation, sensor sampling time,
+        and gyroscope output have not been verified.
       </p>
       <ol className="mt-4 list-decimal space-y-1 pl-5 text-sm text-gray-700 dark:text-gray-200">
         <li>Download any previous recording, then start packet recording.</li>
@@ -75,9 +86,9 @@ export function HopeRawMotionPanel({ ringService, isConnected }: { ringService: 
         <li>Stop the raw test and recording. Download both packet JSON and XYZ CSV.</li>
       </ol>
       <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">
-        Start sends C9 00 followed by C9 63 because repeating C9 63 can toggle the stream off.
+        Start sends C9 00 followed by C9 63 because repeating C9 63 can toggle the stream off in the inspected firmware.
         The test attempts to stop after 30 seconds. Keep this page open until stopping completes.
-        Received C9 packets confirm the stream; a completed start request alone does not.
+        Received packets matching the C9 format establish reception; a completed start request alone does not.
       </p>
 
       <p role="status" className="mt-4 text-sm text-gray-800 dark:text-gray-100">

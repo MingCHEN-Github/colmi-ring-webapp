@@ -3,9 +3,30 @@
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
+const Module = require('node:module');
 const test = require('node:test');
 const vm = require('node:vm');
 const ts = require('typescript');
+
+const sourceModules = new Map();
+function loadSourceModule(filename) {
+  if (sourceModules.has(filename)) return sourceModules.get(filename).exports;
+  const loaded = new Module(filename, module);
+  loaded.filename = filename;
+  loaded.paths = Module._nodeModulePaths(path.dirname(filename));
+  const standardRequire = loaded.require.bind(loaded);
+  loaded.require = name => name.startsWith('.')
+    ? loadSourceModule(path.resolve(path.dirname(filename), `${name}.ts`))
+    : standardRequire(name);
+  sourceModules.set(filename, loaded);
+  const source = ts.transpileModule(fs.readFileSync(filename, 'utf8'), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 },
+  }).outputText;
+  loaded._compile(source, filename);
+  return loaded.exports;
+}
+
+const hopeProtocol = loadSourceModule(path.resolve(__dirname, '../lib/hope-raw-protocol.ts'));
 
 // Exercise the actual component hooks with controlled timers and Bluetooth promises.
 // Child cards remain inert JSX nodes; no DOM or physical Bluetooth device is needed.
@@ -71,6 +92,7 @@ function mountComponent(file, props = {}, { strict = false, dependencies = {}, u
       if (Object.prototype.hasOwnProperty.call(dependencies, name)) return dependencies[name];
       if (name === 'react') return react;
       if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
+      if (name === '../lib/hope-raw-protocol') return hopeProtocol;
       return new Proxy({}, { get: (_, key) => key });
     },
     console: { log() {}, warn() {}, error() {} },
@@ -954,6 +976,59 @@ test('verified HOPE firmware gets its own Sensors and Advanced panel while legac
   assert.deepEqual(ring.calls, []);
 });
 
+test('a renamed unknown-model development ring gets the HOPE panel without enabling stock or legacy motion tools', async (t) => {
+  const ring = fakeHopeRawRing();
+  ring.getDeviceInfo = () => ({
+    name: 'R20_83D1', model: 'unknown', hardwareRevision: 'RF20_V2.0',
+    firmwareRevision: 'HOPE_Vdev____260709', softwareRevision: null,
+  });
+  ring.supportsHopeRawMotion = () => hopeProtocol.isHopeRawFirmware(ring.getDeviceInfo());
+  const app = mountComponent('components/DataDashboard.tsx', { ringService: ring });
+  t.after(() => app.unmount());
+  await app.flush();
+  for (const tab of ['sensors', 'settings']) {
+    app.find('Tabs').props.onChange(tab);
+    await app.flush();
+    assert.equal(app.find('HopeRawMotionPanel')?.props.ringService, ring);
+    assert.equal(app.find('HopeRawMotionPanel')?.props.isConnected, true);
+    assert.equal(app.find('AeroMotionDiagnostics'), undefined);
+    assert.equal(app.find('AccelerometerCard'), undefined);
+  }
+  for (const tab of ['gestures', 'drawing', 'pointer']) {
+    app.find('Tabs').props.onChange(tab);
+    await app.flush();
+    assert.equal(app.find('GestureTrainer'), undefined);
+    assert.equal(app.find('DrawingCanvas'), undefined);
+    assert.equal(app.find('PointerControl'), undefined);
+  }
+  assert.deepEqual(ring.calls, []);
+  assert.equal(ring.rawStarts, 0);
+});
+
+test('development HOPE panel distinguishes static C9 confirmation from physical verification and stays passive before start', async (t) => {
+  const ring = fakeHopeRawRing();
+  ring.getDeviceInfo = () => ({
+    name: 'R20_83D1', model: 'unknown', hardwareRevision: 'RF20_V2.0',
+    firmwareRevision: 'HOPE_Vdev____260709', softwareRevision: null,
+  });
+  const app = mountComponent('components/HopeRawMotionPanel.tsx', { ringService: ring, isConnected: true });
+  t.after(() => app.unmount());
+  await app.advance(1000);
+  assert.deepEqual(ring.calls, []);
+  assert.match(app.textContent, /HOPE_Vdev____260709/);
+  assert.match(app.textContent, /C9 protocol confirmed by static analysis/i);
+  assert.match(app.textContent, /physical (?:reception|stream(?:ing)?|delivery).*?(?:needs|requires?|remains?|not|unverified|verification)/i);
+  assert.doesNotMatch(app.textContent, /candidate|not (?:been )?inspected|differs from the inspected|experimental development build/i);
+  assert.equal(findButton(app, 'Start HOPE raw test').props.disabled, false);
+  await findButton(app, 'Start packet recording').props.onClick();
+  await app.flush();
+  assert.deepEqual(ring.calls, ['capture-start']);
+  await findButton(app, 'Start HOPE raw test').props.onClick();
+  await app.flush();
+  assert.deepEqual(ring.calls, ['capture-start', 'hope-start']);
+  assert.equal(ring.rawStarts, 0);
+});
+
 test('Stop All reads the current raw service mode before the next dashboard polling tick', async (t) => {
   const ring = fakeHopeRawRing();
   const app = mountComponent('components/DataDashboard.tsx', { ringService: ring });
@@ -1076,6 +1151,7 @@ test('HOPE JSON and CSV downloads use fresh capture snapshots and release each o
     ...browser,
     dependencies: {
       '../lib/hope-raw-protocol': {
+        getHopeRawFirmwareProfile: hopeProtocol.getHopeRawFirmwareProfile,
         hopeRawCaptureToCsv(snapshot) { csvSnapshots.push(snapshot); return 'x_counts,y_counts,z_counts\n-1,2,3\n'; },
       },
     },

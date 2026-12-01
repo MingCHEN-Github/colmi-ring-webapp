@@ -1,0 +1,490 @@
+{
+  "schemaVersion": 1,
+  "reviewedAt": "2026-12-01",
+  "sourceRoot": "docs/firmware/hope_firmware_src",
+  "scope": "Source review and isolated software/container verification. Original C/JS/Python/JSON sources and firmware images were not edited. No signing, flashing, re-keying or private-key access.",
+  "conclusion": "Relevant binary-patch project with portable detector/app source, incomplete build packaging and reproduced correctness defects. It does not yet provide timestamped six-axis IMU acquisition or a validated fall detector.",
+  "provenance": {
+    "schemaVersion": 1,
+    "method": "Read-only source/container audit; computations in memory and host test executable under /tmp only. No signing, flashing or repository modification.",
+    "sourceRoot": "/SSD_LLM/colmi-ring-webapp/docs/firmware/hope_firmware_src",
+    "images": {
+      "base_rf20": {
+        "path": "/SSD_LLM/colmi-ring-webapp/docs/firmware/hope_firmware_src/firmware/base/RF20_V2.0_2.00.36_260709.bin",
+        "sizeBytes": 472397,
+        "sha256": "08b9e5fe5949bd7cb6630790c690f07400a51badeb4a9835a4bb687c4449e0d2",
+        "outerVersion": "RF20_2.00.36_260709",
+        "model": "RF20_V2.0",
+        "payloadBytes": 470120,
+        "checksumAndImageHashConsistent": true
+      },
+      "base_rf20ca": {
+        "path": "/SSD_LLM/colmi-ring-webapp/docs/firmware/hope_firmware_src/firmware/base/RF20CA_2.00.02_260825_recovered.bin",
+        "sizeBytes": 472435,
+        "sha256": "b98aceb6f5b6a1d28bf091fb6dc6d35b36bcaa0c00a1a7a6c92b168b6ec08981",
+        "outerVersion": "RF20CA_2.00.02_260825",
+        "model": "RF20CA_V2.0",
+        "payloadBytes": 470156,
+        "checksumAndImageHashConsistent": true
+      },
+      "hope_v11": {
+        "path": "/SSD_LLM/colmi-ring-webapp/HOPE_V1.1_oursigned.bin",
+        "sizeBytes": 472399,
+        "sha256": "949cc552cead34b65c09fd8cf9c6134e79836d86aaf34be93cf84cc88a568f67",
+        "outerVersion": "RF20_2.00.38_261126",
+        "model": "RF20_V2.0",
+        "payloadBytes": 470120,
+        "checksumAndImageHashConsistent": true,
+        "signatureVerifiedWithSuppliedPublicKey": true,
+        "publicKeyHashMatchesImageTlv": true,
+        "differenceBytesVsV11SpecPayload": 0
+      },
+      "hope_dev1": {
+        "path": "/SSD_LLM/colmi-ring-webapp/data_collection_test/HOPE_DEV1_oursigned.bin",
+        "sizeBytes": 472400,
+        "sha256": "204b0b8cf9eb75a1c350cae6cd3ce35b4ad6dd74dee2774251e08cb7932873ec",
+        "outerVersion": "RF20_2.00.36_260709",
+        "model": "RF20_V2.0",
+        "payloadBytes": 470120,
+        "checksumAndImageHashConsistent": true,
+        "signatureVerifiedWithSuppliedPublicKey": true,
+        "publicKeyHashMatchesImageTlv": true,
+        "differenceBytesVsV11SpecPayload": 28
+      }
+    },
+    "v11Spec": {
+      "patchCount": 27,
+      "baseManifestHashMatches": true,
+      "allExpectedBytesAndLengthsBoundsOverlapChecksPass": true,
+      "v11ApplicationPayloadReproducedExactly": true,
+      "fullImageReproductionClaimed": false
+    },
+    "publicKey": {
+      "path": "/SSD_LLM/colmi-ring-webapp/docs/firmware/hope_firmware_src/keys/our_signing_key.pub.pem",
+      "privateKeyPresent": false,
+      "privateKeyMaterialReadOrPrinted": false,
+      "installedRingAttestation": false
+    },
+    "checks": {
+      "pythonSyntaxFilesParsed": 9,
+      "pythonSyntaxErrors": 0,
+      "hostDetectorTest": {
+        "command": "cc -O2 -Wall -Wextra -std=c11 -o /tmp/hope-source-audit/fall_test firmware/fall/fall.c firmware/fall/fall_test.c && /tmp/hope-source-audit/fall_test",
+        "result": "pass",
+        "output": "fall detector tests passed",
+        "scope": "Synthetic host vectors, not hardware or detector performance validation"
+      },
+      "documentedBuild": {
+        "result": "failed",
+        "message": "build failed: V1.0 has no MANIFEST.json",
+        "writesOccurred": false
+      },
+      "dependencyAvailability": {
+        "cryptography": true,
+        "capstone": false,
+        "elftools": false,
+        "unicorn": false,
+        "ecdsa": false
+      },
+      "commandAvailability": {
+        "python3": "/usr/bin/python3",
+        "cc": "/usr/bin/cc",
+        "clang": null,
+        "llvm-nm": null,
+        "llvm-objdump": null,
+        "arm-none-eabi-gcc": null,
+        "make": "/usr/bin/make",
+        "node": "/home/student.unimelb.edu.au/mingc4/.nvm/versions/node/v24.22.2/bin/node"
+      }
+    },
+    "findings": [
+      {
+        "severity": "scope",
+        "summary": "Binary patch project, not full vendor/NCS firmware source. Portable fall detector and phone app have ordinary source.",
+        "references": [
+          "README.md:5",
+          "README.md:23"
+        ]
+      },
+      {
+        "severity": "blocker",
+        "summary": "Documented fw_build fails: V1.0 has no MANIFEST.json. Shipped base layout firmware/base is not expected fw/releases/V1.0 and fw/RF20_V2.0.bin.",
+        "references": [
+          "tools/fw_release.py:35",
+          "tools/fw_release.py:111",
+          "tools/fw_build.py:82",
+          "firmware/base/MANIFEST_V1.0.json:4"
+        ]
+      },
+      {
+        "severity": "blocker",
+        "summary": "No DEV1 patch spec/manifest included: V1.1 spec reproduces V1.1 payload exactly; DEV1 has 28 extra changed payload bytes.",
+        "references": [
+          "firmware/hope/V1.1.json:1"
+        ]
+      },
+      {
+        "severity": "blocker",
+        "summary": "Blob builder requires missing alert_rf20.c, hard-coded macOS Xcode llvm-nm and clang; current Linux PATH has no clang/llvm tools.",
+        "references": [
+          "firmware/fall/build_blob.py:16",
+          "firmware/fall/build_blob.py:17",
+          "firmware/fall/build_blob.py:55"
+        ]
+      },
+      {
+        "severity": "blocker",
+        "summary": "Current Python lacks capstone, pyelftools, unicorn, ecdsa; no dependency pin file supplied. cryptography is present.",
+        "references": [
+          "tools/fw_build.py:51",
+          "firmware/fall/build_blob.py:40",
+          "firmware/fall/emu_test.py:12",
+          "tools/fw_container.py:191"
+        ]
+      },
+      {
+        "severity": "high",
+        "summary": "fw_patch uses the older app-origin 0x8000 coordinate convention while fw_build and current image analysis use 0x10800. Uniform old-coordinate arguments can cancel for relative hooks; using corrected runtime VAs with this installer shifts file writes by +0x8800. This is an incompatible/insufficiently documented convention plus missing input guards, not proof that all previously installed images are wrong.",
+        "references": [
+          "tools/fw_patch.py:339",
+          "tools/fw_patch.py:378",
+          "tools/fw_patch.py:383",
+          "tools/fw_build.py:43",
+          "docs/ON_RING_FALL.md:3"
+        ]
+      },
+      {
+        "severity": "high",
+        "summary": "Signing documentation contradictory: newer correction and HOPE_V1.1/FLEET_REKEY say stock validates signatures, while stale text and fw_build still claim signature ignored. Build preserves stale signature; owner signing/rekey trust required.",
+        "references": [
+          "docs/SIGNING.md:28",
+          "docs/SIGNING.md:36",
+          "docs/SIGNING.md:64",
+          "tools/fw_build.py:20",
+          "docs/HOPE_V1.1.md:11",
+          "docs/FLEET_REKEY.md:3"
+        ]
+      },
+      {
+        "severity": "medium",
+        "summary": "fw_container verify without --key checks checksum/hash only. --key verifies ECDSA but does not itself match supplied public key hash to keyhash TLV; independently matched for both supplied custom images in this audit. Image parser omits secondary length check; fw_release check_image includes it.",
+        "references": [
+          "tools/fw_container.py:64",
+          "tools/fw_container.py:122",
+          "tools/fw_container.py:242",
+          "tools/fw_container.py:260",
+          "tools/fw_release.py:64"
+        ]
+      },
+      {
+        "severity": "test_limit",
+        "summary": "App protocol tests conditionally skip image assertions when expected fw files absent; passing test output does not establish image checks ran.",
+        "references": [
+          "app/protocol.test.mjs:58",
+          "app/protocol.test.mjs:67",
+          "app/protocol.test.mjs:71",
+          "app/protocol.test.mjs:171"
+        ]
+      }
+    ],
+    "nextSteps": [
+      "Preserve supplied inputs and distinguish RF20 custom units from RF20CA stock units.",
+      "Reconcile source package/release path layout and add DEV1 expected-byte patch spec.",
+      "Restore missing alert_rf20.c; make Linux toolchain paths configurable and pin dependencies.",
+      "Correct installer VA convention and require expected hook/cave/base checks before creating candidates.",
+      "Reconcile stale signing and sensor/rate documentation against reviewed current evidence.",
+      "Rebuild/reproduce payload, verify public-key hash and ECDSA signature, then assess bounded hardware testing separately."
+    ]
+  },
+  "instructionVerification": {
+    "fifo_sample_loads": [
+      {
+        "va": "0x75054",
+        "bytes": "3156",
+        "assembly": "ldrsb\tr1, [r6, r0]"
+      },
+      {
+        "va": "0x75056",
+        "bytes": "7256",
+        "assembly": "ldrsb\tr2, [r6, r1]"
+      },
+      {
+        "va": "0x75058",
+        "bytes": "b356",
+        "assembly": "ldrsb\tr3, [r6, r2]"
+      }
+    ],
+    "mov_immediates": [
+      {
+        "input": "0x325",
+        "movw": {
+          "va": "0x75010",
+          "bytes": "40f22530",
+          "assembly": "movw\tr0, #805"
+        },
+        "movt": {
+          "va": "0x75010",
+          "bytes": "c0f22530",
+          "assembly": "movt\tr0, #805"
+        }
+      },
+      {
+        "input": "0xbcd",
+        "movw": {
+          "va": "0x75010",
+          "bytes": "40f2cd30",
+          "assembly": "movw\tr0, #973"
+        },
+        "movt": {
+          "va": "0x75010",
+          "bytes": "c0f2cd30",
+          "assembly": "movt\tr0, #973"
+        }
+      },
+      {
+        "input": "0x8abc",
+        "movw": {
+          "va": "0x75010",
+          "bytes": "48f2bc20",
+          "assembly": "movw\tr0, #33468"
+        },
+        "movt": {
+          "va": "0x75010",
+          "bytes": "c8f2bc20",
+          "assembly": "movt\tr0, #33468"
+        }
+      },
+      {
+        "input": "0xffff",
+        "movw": {
+          "va": "0x75010",
+          "bytes": "4ff2ff70",
+          "assembly": "movw\tr0, #63487"
+        },
+        "movt": {
+          "va": "0x75010",
+          "bytes": "cff2ff70",
+          "assembly": "movt\tr0, #63487"
+        }
+      }
+    ],
+    "assertions": "FIFO samples are signed8 register-offset loads, not int16 loads. MOVW/MOVT lose immediate bit11 (e.g.0x0bcd becomes0x03cd)."
+  },
+  "detectorProbeVerification": [
+    {
+      "case": "rotations",
+      "exitCode": 0,
+      "output": "tilt 0deg=0 90deg=1 180deg=0 (expected 0,1,1)"
+    },
+    {
+      "case": "reference",
+      "exitCode": 0,
+      "output": "pre-fall reference=(0,0,1000)\nfreefall reference=(0,0,0)\nsame-orientation post-fall event=1"
+    },
+    {
+      "case": "short-freefall",
+      "exitCode": 0,
+      "output": "20ms actual freefall +500ms at1g +impact: state=2 ff_ms=540 (state2=impact)"
+    },
+    {
+      "case": "rotating-stillness",
+      "exitCode": 0,
+      "output": "gravity vector rotates90deg every20ms atconstant1g: detected=1 still_ms=1600"
+    },
+    {
+      "case": "latency",
+      "exitCode": 0,
+      "output": "impact-to-detection latency=2420 ms"
+    },
+    {
+      "case": "debug",
+      "exitCode": 0,
+      "output": "stationary first sample event=1"
+    },
+    {
+      "case": "overflow",
+      "exitCode": 1,
+      "output": "/SSD_LLM/colmi-ring-webapp/docs/firmware/hope_firmware_src/firmware/fall/fall.c:59:29: runtime error: signed integer overflow: 1764000000000000 * 5868 cannot be represented in type 'long int'"
+    }
+  ],
+  "sourceFindings": {
+    "scope": "Read-only IMU/source review. No repository changes, firmware image generation, signing, key access, or flashing. Proof programs live only in /tmp/hope-src-audit.",
+    "capabilities": {
+      "package_kind": {
+        "evidence": {
+          "file": "/SSD_LLM/colmi-ring-webapp/docs/firmware/hope_firmware_src/README.md",
+          "line": 5
+        },
+        "finding": "Vendor firmware source is unavailable. This package contains binary patch specifications, an acceleration-only C fall detector, and a browser client."
+      },
+      "gyro": "No gyro input, gyro sensor enabling patch, gyro sample decoder, or six-axis IMU frame format was found. fall_feed accepts only XYZ acceleration plus now_ms (firmware/fall/fall.h:36-38).",
+      "existing_c9": {
+        "evidence": {
+          "file": "/SSD_LLM/colmi-ring-webapp/docs/firmware/hope_firmware_src/app/protocol.js",
+          "line": 317
+        },
+        "finding": "Client confirms the same C9 mode99 toggle and two XYZ signed little-endian acceleration samples per frame. No device timestamp, sample sequence, or gyro values are in that format."
+      },
+      "transport": {
+        "evidence": {
+          "file": "/SSD_LLM/colmi-ring-webapp/docs/firmware/hope_firmware_src/app/protocol.js",
+          "line": 7
+        },
+        "finding": "Raw C9 uses the common UART service/write/notify. The de5bf728 service here is defined as DFU; its indexed large blocks (app/app.js:845-857) upload firmware and are not a new bulk IMU format."
+      },
+      "dev_relation": "In memory, all27 V1.1 spec expected-byte patches match the included original RF20 base (SHA08b9e5fe5949bd7cb6630790c690f07400a51badeb4a9835a4bb687c4449e0d2). Applying them without saving an image leaves exactly28 payload bytes in12 ranges different from supplied DEV1: six800\u2192100 timer immediates, four sensor configuration bytes, R20\u2192DEV name, V1.1\u2192Vdev identity. DEV1 patch spec is absent; the package does not fully reproduce that build."
+    },
+    "findings": [
+      {
+        "priority": "P1",
+        "title": "FIFO hook emits wrong sample-load instructions",
+        "location": {
+          "file": "/SSD_LLM/colmi-ring-webapp/docs/firmware/hope_firmware_src/tools/fw_patch.py",
+          "line": 221
+        },
+        "details": "Lines221-223 emit3156/7256/b356, described as LDRSH loads at offsets0/2/4. LLVM actually decodes LDRSB r1,[r6,r0]; LDRSB r2,[r6,r1]; LDRSB r3,[r6,r2]. r0 contains uptime returned immediately before these loads. Using --kind fifo can therefore read signed8 data from incorrect or out-of-range addresses rather than XYZ int16. The impact stub at265-267 uses distinct32-bit LDRSH encodings.",
+        "verified": true,
+        "proof": "/tmp/hope-src-audit/instruction-results.json"
+      },
+      {
+        "priority": "P1",
+        "title": "Default detector blob build intentionally injects false detection events",
+        "location": {
+          "file": "/SSD_LLM/colmi-ring-webapp/docs/firmware/hope_firmware_src/firmware/fall/build_blob.py",
+          "line": 30
+        },
+        "details": "CFLAGS define FALL_DEBUG_PING. fall.c:88-91 then ORs FALL_EVENT_DETECTED into ev on every feed that does not take the debounce early return, independently of fall classification. A stationary first sample(0,0,8192) returns1. The emulator only requires any event(emu_test.py:65-75), so that success cannot validate real detection with this macro enabled.",
+        "verified": true,
+        "proof": "/tmp/hope-src-audit/debug-ping.c and compiled host-only repro; output stationary_first_sample_event=1"
+      },
+      {
+        "priority": "P2",
+        "title": "MOVW and MOVT lose immediate bit11",
+        "location": {
+          "file": "/SSD_LLM/colmi-ring-webapp/docs/firmware/hope_firmware_src/tools/fw_patch.py",
+          "line": 78
+        },
+        "details": "Both encoders78-85 omit Thumb immediate i (input bit11) from the first halfword. With input0x0bcd, LLVM decodes immediate0x03cd; input0xffff decodes0xf7ff. Any context/address constant whose relevant halfword has that bit set is corrupted. This is a general helper defect; the existing supplied DEV1 C9 stream does not use this hook.",
+        "verified": true,
+        "proof": "/tmp/hope-src-audit/instruction-results.json"
+      },
+      {
+        "priority": "P2",
+        "title": "Source package cannot build the detector blob as supplied",
+        "location": {
+          "file": "/SSD_LLM/colmi-ring-webapp/docs/firmware/hope_firmware_src/firmware/fall/build_blob.py",
+          "line": 55
+        },
+        "details": "Builder unconditionally compiles alert_rf20.c, but that file is absent. It also hardcodes Xcode llvm-nm/llvm-objdump paths17-18; no build/fall.bin or symbols are provided, so imu_stub_test/stub_test/emu_test cannot run without rebuilding. The source build release registry expects fw/releases via tools/fw_release.py:35-37 while included baseline files are under firmware/base."
+      },
+      {
+        "priority": "P2",
+        "title": "Detector scale is fixed to old4g configuration, inconsistent with DEV1",
+        "location": {
+          "file": "/SSD_LLM/colmi-ring-webapp/docs/firmware/hope_firmware_src/firmware/fall/build_blob.py",
+          "line": 29
+        },
+        "details": "FALL_CPG=8192 matches the old4g approximation. Client protocol.js:327-328 explicitly distinguishes old8197counts/g and DEV4098counts/g (8g). Compiling this detector unchanged for DEV1 makes all physical thresholds about2x their intended g scale (e.g. nominal2.2g impact threshold becomes approximately4.4g). Need sensor/range readback and matched build configuration."
+      },
+      {
+        "priority": "P2",
+        "title": "FIFO timestamps are processing times, not per-sample sensor times",
+        "location": {
+          "file": "/SSD_LLM/colmi-ring-webapp/docs/firmware/hope_firmware_src/tools/fw_patch.py",
+          "line": 218
+        },
+        "details": "FIFO stub queries uptime separately while walking an already-drained burst and passes it as now_ms227. Samples captured across the preceding FIFO interval can therefore have nearly identical times, not their acquisition intervals. fall.c77,105,117,149 uses dt in its physical time windows, so this changes detection behavior. The IMU wrapper similarly timestamps at processing time140-141. Host CSV also repeats one browser arrival time for both C9 samples(app/app.js:914-916,938-941). Neither route adds device sequence numbers."
+      },
+      {
+        "priority": "P2",
+        "title": "Five-argument fall_feed calls misalign the AAPCS stack",
+        "location": {
+          "file": "/SSD_LLM/colmi-ring-webapp/docs/firmware/hope_firmware_src/tools/fw_patch.py",
+          "line": 162
+        },
+        "details": "Stubs push10 registers(40bytes), then subtract only4 bytes for the fifth argument before BL(feed): generic109-112, IMU162-165, FIFO226-229. From an8-byte aligned call site this makes SP4mod8 at the C interface. This violates normal AAPCS8-byte call alignment; the emu_test likewise uses STACK-4 at49. Actual fault depends on generated code; not claimed as a reproduced hardware crash."
+      },
+      {
+        "priority": "P2",
+        "title": "Suggested test context overlaps the existing gyro buffer",
+        "location": {
+          "file": "/SSD_LLM/colmi-ring-webapp/docs/firmware/hope_firmware_src/firmware/fall/imu_stub_test.py",
+          "line": 22
+        },
+        "details": "Test usesCTX/RAM0x20013250. Binary analysis places the optional gyro circular buffer at0x2001324c..0x20013438. Current gyro acquisition is disabled, which can mask this overlap, but enabling gyro while using that context would overwrite detector state or gyro samples. Reserve audited RAM rather than using this test address on hardware."
+      },
+      {
+        "priority": "P2",
+        "title": "Hardware and timing documents contradict newer corrections",
+        "location": {
+          "file": "/SSD_LLM/colmi-ring-webapp/docs/firmware/hope_firmware_src/docs/SIGNAL_FORMAT.md",
+          "line": 5
+        },
+        "details": "SIGNAL_FORMAT says LIS2DW12/SPI/200Hz/4g, while ON_RING_FALL:3-7 corrects the main IMU to LSM6DSO/I2C/26Hz and records a0x8800 address correction. README34-36 repeats old4g scaling without DEV distinction. Client protocol327-328 has the newer range distinction. The current hardware branch and image revision must be documented explicitly."
+      }
+    ],
+    "not_a_bug_by_itself": {
+      "old_address_coordinates": "fw_patch.py uses0x8000 coordinate origin339/383 and defaults uptime0x21438/orig-call0x3c2cc. These correspond to actual0x29c38/0x44acc after+0x8800. Since BL/B transfers are PC-relative, consistently applying the same coordinate shift cancels. Do not claim stale base alone breaks these relative branches. fw_build.py correctly uses actual VA mapping+0xffb0 at43."
+    },
+    "validation": {
+      "instruction_repro": "PYTHONDONTWRITEBYTECODE=1 python /tmp/hope-src-audit/repro.py",
+      "instruction_results": "/tmp/hope-src-audit/instruction-results.json",
+      "host_debug_proof": "/tmp/hope-src-audit/debug-ping.c; executable built only in /tmp with FALL_CPG=8192 and FALL_DEBUG_PING; output stationary_first_sample_event=1",
+      "tests_not_run": "Original blob emulators require missing compiled blob/symbols and unavailable Unicorn; no firmware build or signing was attempted."
+    },
+    "next_firmware_work": "First make patch helpers/build reproducible and correct the unit/timing contract. For angular velocity, confirm the real sensor, add gyro configuration/FIFO batching, consume the existing second sensor buffer, add a distinct versioned stream with sequence/device timing/range metadata, and update the host decoder. Existing C9 must remain two acceleration samples for compatibility."
+  },
+  "rootVerification": {
+    "companionProtocolTests": "pass; optional absent-image assertions skipped by supplied tests",
+    "hostDetectorTests": "pass",
+    "targetedProbes": "debug false detection, freefall duration, prefall reference, 180-degree tilt rejection, constant-magnitude rotation acceptance, 2420ms latency reproduced; ring-scale UBSan overflow reproduced",
+    "publicSignatureVerification": {
+      "HOPE_V1.1_oursigned.bin": "checksum, image hash and signature verify",
+      "data_collection_test/HOPE_DEV1_oursigned.bin": "checksum, image hash and signature verify"
+    },
+    "documentedBuild": "fails: V1.0 has no MANIFEST.json",
+    "v11Patches": {
+      "verified": 27,
+      "applicationPayloadBytesExactlyReproduced": 470120,
+      "dev1ExtraChangedPayloadBytes": 28
+    }
+  },
+  "relationToCurrentDashboard": "Optional fall-hook generator and fall.c defects do not demonstrate corruption of the already working DEV1 C9 acceleration stream. C9 still contains two acceleration samples; source adds no gyro or per-sample device clock/sequence to that stream.",
+  "nextSteps": [
+    "Supply the exact DEV1 patch specification and release manifest; restore missing alert_rf20.c and build dependencies.",
+    "Keep debug-event generation disabled for actual detector builds; bind sensor scale to the exact firmware/sensor configuration.",
+    "Correct and emulate all generated Thumb code, stack ABI, address conventions and RAM-context placement before creating a firmware candidate.",
+    "Repair detector arithmetic, pre-event reference, duration qualification and motion criteria, with regression tests at native sensor scales.",
+    "Implement a separate versioned acceleration+gyro stream with verified sensor identity, scale, device sample timing and loss counters.",
+    "Evaluate the resulting ring detector using independently labelled ring-worn data; passing synthetic tests is not measured fall-detection performance."
+  ],
+  "reviewedFileHashes": {
+    "README.md": "599dee5ca2cce6c6c780059248b730635ba642fcffa7fabf567c436bce3464b3",
+    "app/protocol.js": "52415281add658c3b3105f4d6e2cd8316d07011da8728b2c54072693bfcc31e2",
+    "app/README.md": "136375f95172529f39dac7a5bc86972382e78326b7e99ee0495f821ecec9df16",
+    "app/protocol.test.mjs": "4b89b7d5b646b058a934b1906d45913be2fea88e77ca0eb2a3a7e44fce5dd3ff",
+    "app/app.js": "90e898a5e9f7fd44845ce136b289a09b6fb019b64361aa7d98add8bea098c051",
+    "firmware/fall/fall_test.c": "63a6ac4bfce8798f2c33f7854895f71dce69509e2969dc19008843c86baf852e",
+    "firmware/fall/fall.c": "c813a01ec68eeb2ad54cb4757d32df7a8b4f959e7e3034ecaf8a065817b3172c",
+    "firmware/fall/build_blob.py": "1201c4b2659aa3d08bfa096e2998682762ff094c5e2ab9022df550bd7f6d9a87",
+    "firmware/fall/emu_test.py": "9443a0b482ee8e10681a28c24984cdbcae013a789ffe26f8a5151188622b2009",
+    "firmware/fall/imu_stub_test.py": "8b395a71ec13116d7d1b19800be8aeb668a6fdafe0786bdaacc8a8074d6a8cd6",
+    "firmware/fall/stub_test.py": "1062910263ae8e82e9c998795c098ced65ca30939647fa7a03bf78c66790866d",
+    "firmware/fall/fall.h": "7e18976a98403e7c06a3e3687c4fba18d5c333bdc6909a374581e15c56e85b71",
+    "firmware/base/README.md": "430fa0c29556094d53e7db1239685b5f09730ec94157aa6682674bdd1448a610",
+    "firmware/base/MANIFEST_V1.0.json": "ccdc669cee43272257a1050686f99868f62dd15539effc2255d8d1972c70b58d",
+    "firmware/hope/V1.1.json": "ef611cd00c89dfca3b73a078294c0b0fde780f2622a859bb4e17c4de15b52107",
+    "tools/fw_patch.py": "147e139d3b7ad256d7e75f13babd09996b181099223e763e0507791d401c349b",
+    "tools/fw_container.py": "2b6eac57ec10db0723485bbb68dc10c40f121d510a301803be287f5b4400e455",
+    "tools/fw_release.py": "f59e323d95bc7ac348cb688c386d6ac51fc91d7bb650c55401f0784b8e2de494",
+    "tools/serve_app.py": "b3e3d6052fb909c12e9750809e4ffaad2e191cb0df6775eff97ce9291406cc1f",
+    "tools/fw_build.py": "7a7b52dba9cb8a3d7e79bcbac525c77b03ea44ddc8856b05a2e30ec67623f66c",
+    "docs/HOPE_V1.1.md": "76dbc7d8f9f2bdb770b79382903ce7926a7557245d07a83cfb4827a20f053ed4",
+    "docs/FLEET_REKEY.md": "75f66c597c2df576f57fb78e0a7107a94359da97bda70f71f22a4df55cc8eb74",
+    "docs/SIGNING.md": "2f90f760e0637654f8f777ba01ff38715ae00ea8165146a1be2aa8cec3862ba2",
+    "docs/FALL_DETECTOR.md": "3d0ab5e83517f6aaa3845c482d111aa5710b8239ae8d347746100f781a3f68b6",
+    "docs/BUILD.md": "90214ac9679007d5fc1b53f781045065c49b2c3436f603ad92c8a7ac5ccf900b",
+    "docs/ON_RING_FALL.md": "fd9311327e02e40009c3420f54a32ba7b07af6c623e17770d9b30899f3da2a72",
+    "docs/SIGNAL_FORMAT.md": "f687fc513850c661ecd4a6322db2d4e25ad953e83e415ed541ad76a9d5ce553e"
+  }
+}

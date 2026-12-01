@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aero Lab</title>
+<link rel="stylesheet" href="style.css?v=20">
+</head>
+<body>
+<header>
+  <h1>Aero Lab</h1>
+  <span id="status" class="pill idle">disconnected</span>
+</header>
+
+<main>
+  <section id="deviceCard">
+    <h2>Device</h2>
+    <div class="row">
+      <button id="connect">Connect</button>
+      <button id="connectAll" title="show every BLE device in the chooser">Connect (any name)</button>
+      <button id="reconnect" disabled title="reconnect to the last ring without the chooser">Reconnect</button>
+      <button id="disconnect" disabled>Disconnect</button>
+    </div>
+    <dl>
+      <dt>Name</dt><dd id="name">—</dd>
+      <dt>Hardware</dt><dd id="hw">—</dd>
+      <dt>Firmware</dt><dd id="fw">—</dd>
+      <dt>Battery</dt>
+      <dd class="battery">
+        <span id="bat" class="big">—</span>
+        <meter id="batBar" min="0" max="100" low="20" high="50" optimum="100" value="0"></meter>
+        <span id="batChg"></span>
+      </dd>
+      <dt>Features</dt><dd><div id="feat" class="chips">—</div><small id="featRaw" class="dim"></small></dd>
+    </dl>
+    <div class="row">
+      <button id="refresh" disabled>Refresh info</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Hardware check</h2>
+    <p class="dim">Asks the ring which chips answered on their bus at boot and which interrupt wires have fired (0xA0).</p>
+    <div class="row"><button id="hwCheck" disabled>Check hardware</button></div>
+    <p id="hwNote" class="dim">not checked yet</p>
+    <dl id="hwOut" class="kv"></dl>
+  </section>
+
+  <section>
+    <h2>Quick tests</h2>
+    <p class="dim">One tap each. The Command box at the bottom still sends any key and payload.</p>
+    <div class="row">
+      <button id="qVibrate" class="q" disabled title="0x50 55 AA: find-ring vibration">Vibrate (find ring)</button>
+      <button id="qBuzz" class="q" disabled title="0x10: short haptic pattern, ring acknowledges">Short buzz</button>
+      <button id="qBattery" class="q" disabled title="0x03">Battery</button>
+      <button id="qSteps" class="q" disabled title="0x48: today's step counter">Steps today</button>
+      <button id="qVersion" class="q" disabled title="0x93: version reply">Version</button>
+      <button id="qFeatures" class="q" disabled title="0x3C: feature bitmap">Features</button>
+      <button id="qTime" class="q" disabled title="0x01: set the ring clock to this phone's time">Sync clock</button>
+    </div>
+    <p id="qOut" class="dim"></p>
+  </section>
+
+  <section>
+    <h2>Ring name</h2>
+    <p class="dim">The Bluetooth name the ring advertises. Uses Colmi's own naming command (0x18): stored on the ring,
+      kept through reboots and the history wipe, no firmware change.</p>
+    <div class="row">
+      <button id="nameSet" class="q" disabled>Rename to HOPE Ring</button>
+      <button id="nameRestore" class="q" disabled>Restore R20 name</button>
+    </div>
+    <p id="nameOut" class="dim"></p>
+  </section>
+
+  <section>
+    <h2>Ring history</h2>
+    <p class="dim">Erases all stored health history on the ring (Colmi V1.0 firmware only; HOPE builds block it).
+      Settings and pairing are kept; the ring reboots.</p>
+    <div class="row">
+      <button id="wipe" class="danger" disabled>Wipe history</button>
+      <span id="wipeNote" class="dim"></span>
+    </div>
+  </section>
+
+  <section>
+    <h2>Heart rate</h2>
+    <div class="row">
+      <button id="hrStart" disabled>Start</button>
+      <button id="hrStop" disabled>Stop</button>
+      <span id="bpm" class="big">— bpm</span>
+      <span id="hrStatus" class="dim"></span>
+    </div>
+    <canvas id="hr" width="600" height="160"></canvas>
+  </section>
+
+  <section>
+    <h2>Motion sensor (IMU)</h2>
+    <p class="dim">Lay the ring flat and still, then Start (raw accelerometer stream, test mode 0xC9).
+      Six-position check: hold the ring still in a position for 2 s and tap Record position; do it lying on
+      each side and standing on its edge four ways (top, bottom, left, right up). The result shows each axis's
+      offset and scale (ideal: 0 mg, 1.000).</p>
+    <div class="row">
+      <button id="imuStart" disabled>Start</button>
+      <button id="imuStop" disabled>Stop</button>
+      <button id="imuMark" disabled title="record the current still position for the six-position check">Record position</button>
+      <button id="imuClearPos">Clear positions</button>
+    </div>
+    <dl class="kv">
+      <dt>X / Y / Z</dt><dd id="imuXYZ">–</dd>
+      <dt>Mean X / Y / Z</dt><dd id="imuMean">–</dd>
+      <dt>Magnitude</dt><dd id="imuG">–</dd>
+      <dt>Rate</dt><dd id="imuRate">–</dd>
+      <dt>Chip</dt><dd id="imuChip">–</dd>
+    </dl>
+    <p id="imuStatus" class="dim"></p>
+    <pre id="imuCal" class="dim"></pre>
+  </section>
+
+  <section id="devCard">
+    <h2>Developer (raw capture)</h2>
+    <p class="dim">Streams the ring's raw sensor data to CSV on the Mac (and downloads a copy). Accelerometer is
+      104 Hz on the developer build (<code>HOPE_Vdev</code>, advertises <code>DEV_</code>); the PPG modes add
+      green/red/IR counts. Record one stream at a time.</p>
+    <div class="row">
+      <button id="capAccel" disabled title="0xC9: raw accelerometer stream">Record accel</button>
+      <button id="capHeart" disabled title="0x69 type 13: PPG green + HR + accel">Record PPG (heart)</button>
+      <button id="capSpo2" disabled title="0x69 type 14: PPG red/IR + SpO2 + accel">Record PPG (SpO2)</button>
+      <button id="capTemp" disabled title="0xA1 factory self-test (experimental)">Temp / self-test</button>
+      <button id="capStop" disabled>Stop &amp; save</button>
+    </div>
+    <div class="row">
+      <button id="devRename" disabled title="0x18: advertise as Dev Ring">Rename to "Dev Ring"</button>
+    </div>
+    <p id="capOut" class="dim"></p>
+  </section>
+
+
+  <section>
+    <h2>Firmware</h2>
+    <div class="row" id="fwListRow" hidden>
+      <select id="fwList"><option value="">choose an image from fw/ …</option></select>
+    </div>
+    <div class="row">
+      <input id="file" type="file" accept=".bin">
+    </div>
+    <div class="row">
+      <input id="fwurl" placeholder="or a path/URL, e.g. fw/RF20_V2.0.bin" size="28">
+      <button id="loadfw">Load</button>
+    </div>
+    <div id="image" class="image hidden">
+      <dl>
+        <dt>File</dt><dd id="imgName"></dd>
+        <dt>Format</dt><dd id="imgFormat"></dd>
+        <dt>Version</dt><dd id="imgVersion"></dd>
+        <dt>Model</dt><dd id="imgModel"></dd>
+        <dt>Reports</dt><dd id="imgRev" title="the DIS firmware string the ring shows once this image runs"></dd>
+        <dt>Size</dt><dd id="imgSize"></dd>
+        <dt>Checks</dt><dd id="imgChecks"></dd>
+      </dl>
+      <label id="overrideRow" class="warn hidden"><input id="override" type="checkbox"> flash anyway (I know the checks failed)</label>
+    </div>
+    <div class="row">
+      <button id="ota" disabled>Flash</button>
+      <progress id="progress" max="100" value="0"></progress>
+      <span id="pct"></span>
+    </div>
+    <p id="fwResult" class="dim"></p>
+  </section>
+
+  <section>
+    <h2>Command</h2>
+    <div class="row">
+      <input id="key" placeholder="key e.g. 0x03" size="10" inputmode="text">
+      <input id="payload" placeholder="hex payload" size="24">
+      <button id="send" disabled>Send</button>
+    </div>
+    <div class="row">
+      <label><input id="raw" type="checkbox"> show raw frames</label>
+      <button id="clearLog">Clear</button>
+      <button id="saveLog" title="download the full session log, including raw frames">Download log</button>
+      <button id="sendLog" title="upload the full session log to the Mac (work/logs/)">Send log to Mac</button>
+    </div>
+    <pre id="log" aria-live="polite"></pre>
+  </section>
+</main>
+
+<div id="fall" class="fall hidden" role="alertdialog" aria-live="assertive">
+  <h2>Fall detected</h2>
+  <p>The ring detected an impact and no recovery motion.</p>
+  <button id="fallCancel">I'm OK</button>
+</div>
+
+<script type="module" src="app.js?v=24"></script>
+</body>
+</html>

@@ -13,7 +13,19 @@
     "runtimeFirmwareRevision": "HOPE_V1.1____260709",
     "runtimeVersionStringFileOffset": "0x6d5d0",
     "outerPackageVersion": "RF20_2.00.38_261126",
-    "scope": "The dashboard requires the exact hardware/runtime revision pair. This is a compatibility guard, not attestation of the installed binary. It does not establish stock RF20CA AERO support for this raw protocol."
+    "scope": "This analysis applies to the supplied V1.1 binary only. Runtime identity is a compatibility guard, not attestation of the installed binary. It does not establish stock RF20CA AERO support for this raw protocol."
+  },
+  "developmentProfile": {
+    "addedAt": "2026-12-01",
+    "hardwareRevision": "RF20_V2.0",
+    "runtimeFirmwareRevision": "HOPE_Vdev____260709",
+    "observedDeviceName": "R20_83D1",
+    "evidence": "User-provided connected Bluetooth diagnostics and subsequently supplied HOPE_DEV1_oursigned.bin, inspected on 2026-12-01.",
+    "inspectedBinary": true,
+    "rawProtocolMatchesV1_1": true,
+    "wholePayloadIdenticalToV1_1": false,
+    "analysisFile": "hope-dev1-analysis.json",
+    "scope": "DEV1 confirms the same C9 control, XYZ layout, checksum and UART path. Acquisition timer and sensor configuration values differ. Physical reception, scale and sample timing require validation. No blanket HOPE, R20-name, or stock AERO decoder enablement."
   },
   "container": {
     "outerHeaderBytes": 80,

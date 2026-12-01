@@ -29,6 +29,7 @@ function loadTypeScript(filename) {
 
 const { ColmiRingService } = loadTypeScript(path.resolve(__dirname, '../lib/colmi-ring-service.ts'));
 const { COLMI_BLE_CONFIG, DEVICE_INFO_CONFIG, createRingRequestOptions, makePacket } = loadTypeScript(path.resolve(__dirname, '../lib/constants.ts'));
+const { hopeRawCaptureToCsv } = loadTypeScript(path.resolve(__dirname, '../lib/hope-raw-protocol.ts'));
 
 function deferred() {
   let resolve;
@@ -213,6 +214,39 @@ test('a renamed HOPE ring cannot inherit the legacy A1 command or g decoder', as
   assert.equal(ring.sessions[0].writes.length, 0);
 });
 
+test('an unknown-model R20 development ring can start, record and export inspected C9 without legacy motion', async (t) => {
+  const metadata = { hardwareRevision: 'RF20_V2.0', firmwareRevision: 'HOPE_Vdev____260709' };
+  const ring = mockRing(t, { name: 'R20_83D1', metadata });
+  assert.equal(await ring.service.connect({ model: 'auto', discovery: 'all' }), true);
+  assert.equal(ring.service.getDeviceInfo().model, 'unknown');
+  assert.equal(ring.service.supportsHopeRawMotion(), true);
+  assert.equal(ring.service.isRawDataSupported(), false);
+  const legacyMotion = [];
+  const health = [];
+  await ring.service.startNotifications(data => health.push(data), data => legacyMotion.push(data));
+  ring.service.startPacketCapture();
+  await ring.service.startHopeRawMotion();
+  assert.deepEqual(ring.sessions[0].writes.map(write => write.data.slice(0, 2)), [[0xc9, 0], [0xc9, 99]]);
+  assert.equal(ring.service.getHopeRawStatus().state, 'waiting');
+  emitPacket(ring, hopeFrame([-1, 2, -3, 4, -5, 6]));
+  assert.equal(ring.service.getHopeRawStatus().state, 'streaming');
+  assert.equal(ring.service.getHopeRawStatus().sampleCount, 2);
+  assert.deepEqual(ring.service.getHopeRawStatus().lastSamples, [{ x: -1, y: 2, z: -3 }, { x: 4, y: -5, z: 6 }]);
+  assert.equal(legacyMotion.length, 0);
+  assert.equal(health.length, 0);
+  await assert.rejects(ring.service.startRawDataMode(), /raw|verified/i);
+  await ring.service.stopHopeRawMotion();
+  ring.service.stopPacketCapture();
+  const capture = ring.service.exportPacketCapture();
+  assert.deepEqual(capture.device, { name: 'R20_83D1', model: 'unknown', ...metadata, softwareRevision: null });
+  assert.deepEqual(capture.records.map(record => record.direction), ['tx', 'tx', 'rx', 'tx']);
+  const rows = hopeRawCaptureToCsv(capture).trimEnd().split('\n');
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows[1].split(',').slice(2), ['2', '0', '-1', '2', '-3']);
+  assert.deepEqual(rows[2].split(',').slice(2), ['2', '1', '4', '-5', '6']);
+  assert.equal(ring.service.getHopeRawStatus().state, 'idle');
+});
+
 test('HOPE waits for an in-flight measurement start before stopping it', async (t) => {
   const ring = mockRing(t, { name: 'COLMI AERO', metadata: hopeMetadata });
   await ring.service.connect();
@@ -272,27 +306,32 @@ test('HOPE stops game and health measurements before its raw test and blocks ove
   assert.equal(session.writes.some(value => value.data[0] === 0xa1), false);
 });
 
-test('HOPE auto-stop is bounded to 30 seconds and generic Stop All uses C9 00', async (t) => {
-  const ring = mockRing(t, { name: 'COLMI AERO', metadata: hopeMetadata });
-  await ring.service.connect();
-  t.mock.timers.enable({ apis: ['setTimeout'] });
-  await ring.service.startHopeRawMotion();
-  t.mock.timers.tick(29999);
-  await flushMicrotasks();
-  assert.equal(ring.sessions[0].writes.length, 2);
-  t.mock.timers.tick(1);
-  await flushMicrotasks();
-  assert.equal(ring.service.getHopeRawStatus().state, 'idle');
-  assert.deepEqual(ring.sessions[0].writes.at(-1).data.slice(0, 2), [0xc9, 0]);
-  t.mock.timers.tick(60000);
-  await flushMicrotasks();
-  assert.equal(ring.sessions[0].writes.length, 3);
-  await ring.service.startHopeRawMotion();
-  assert.equal(ring.service.getRawDataMode(), true);
-  await ring.service.stopRawDataMode();
-  assert.equal(ring.service.getRawDataMode(), false);
-  assert.deepEqual(ring.sessions[0].writes.at(-1).data.slice(0, 2), [0xc9, 0]);
-});
+for (const [profileName, name, metadata] of [
+  ['V1.1', 'COLMI AERO', hopeMetadata],
+  ['Vdev', 'R20_83D1', { ...hopeMetadata, firmwareRevision: 'HOPE_Vdev____260709' }],
+]) {
+  test(`HOPE ${profileName} auto-stop is bounded to 30 seconds and generic Stop All uses C9 00`, async (t) => {
+    const ring = mockRing(t, { name, metadata });
+    await ring.service.connect();
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    await ring.service.startHopeRawMotion();
+    t.mock.timers.tick(29999);
+    await flushMicrotasks();
+    assert.equal(ring.sessions[0].writes.length, 2);
+    t.mock.timers.tick(1);
+    await flushMicrotasks();
+    assert.equal(ring.service.getHopeRawStatus().state, 'idle');
+    assert.deepEqual(ring.sessions[0].writes.at(-1).data.slice(0, 2), [0xc9, 0]);
+    t.mock.timers.tick(60000);
+    await flushMicrotasks();
+    assert.equal(ring.sessions[0].writes.length, 3);
+    await ring.service.startHopeRawMotion();
+    assert.equal(ring.service.getRawDataMode(), true);
+    await ring.service.stopRawDataMode();
+    assert.equal(ring.service.getRawDataMode(), false);
+    assert.deepEqual(ring.sessions[0].writes.at(-1).data.slice(0, 2), [0xc9, 0]);
+  });
+}
 
 test('HOPE disconnect stops the test before closing GATT', async (t) => {
   const ring = mockRing(t, { name: 'COLMI AERO', metadata: hopeMetadata });

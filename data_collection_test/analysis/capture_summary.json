@@ -1,0 +1,328 @@
+{
+  "inputs": {
+    "hope-raw-1796086162353.json": {
+      "bytes": 192592,
+      "sha256": "4208fcadd389915c359935c739a67967dfbbe04da694c732c539fcc087dc5e10"
+    },
+    "hope-raw-1796086164100.csv": {
+      "bytes": 82658,
+      "sha256": "eca29e65d513899251330e0bdaa68180f2b2279a6157f4976e51b7d3aa6beaa2"
+    },
+    "colmi-bluetooth-diagnostics (6).json": {
+      "bytes": 4658,
+      "sha256": "0b3342d7e32ab62f4452e138bf384e7ce2cb2b5f206ca499a8996b2c10777512"
+    },
+    "HOPE_DEV1_oursigned.bin": {
+      "bytes": 472400,
+      "sha256": "204b0b8cf9eb75a1c350cae6cd3ce35b4ad6dd74dee2774251e08cb7932873ec"
+    }
+  },
+  "device": {
+    "name": "HOPE Ring",
+    "model": "unknown",
+    "hardwareRevision": "RF20_V2.0",
+    "firmwareRevision": "HOPE_Vdev____260709",
+    "softwareRevision": null
+  },
+  "capture": {
+    "schemaVersion": 1,
+    "active": false,
+    "startedAt": 1796086069493,
+    "endedAt": 1796086160710,
+    "stopReason": "manual",
+    "packetCount": 800,
+    "byteCount": 12800,
+    "maxPackets": 10000,
+    "maxBytes": 1048576,
+    "truncated": false
+  },
+  "frame_count": 800,
+  "frame_byte_count": 12800,
+  "opcode_counts": [
+    {
+      "direction": "rx",
+      "opcode": "c9",
+      "count": 799
+    },
+    {
+      "direction": "tx",
+      "opcode": "c9",
+      "count": 1
+    }
+  ],
+  "invalid_hex_record_indices": [],
+  "wrong_length_record_indices": [],
+  "bad_checksum_record_indices": [],
+  "invalid_raw_c9_record_indices": [],
+  "valid_raw_rx_packets": 799,
+  "decoded_acceleration_rows": 1598,
+  "samples_per_raw_packet": 2,
+  "all_zero_samples": 0,
+  "unique_xyz_samples": 1598,
+  "adjacent_repeated_xyz_samples": 0,
+  "repeated_raw_frames": 0,
+  "axis_native_count_statistics": {
+    "x": {
+      "count": 1598,
+      "min": -6841,
+      "max": 4750,
+      "mean": 1031.377972465582,
+      "median": 1467.5,
+      "stddev_population": 2526.661963572313,
+      "p01": -4804.41,
+      "p05": -3629.3,
+      "p95": 4130.15,
+      "p99": 4608.24,
+      "zero_values": 0,
+      "int16_min_rail_count": 0,
+      "int16_max_rail_count": 0
+    },
+    "y": {
+      "count": 1598,
+      "min": -22648,
+      "max": 10585,
+      "mean": -1577.4280350438048,
+      "median": -1920.5,
+      "stddev_population": 2710.3420507484084,
+      "p01": -6662.38,
+      "p05": -4789.3,
+      "p95": 3886.5999999999967,
+      "p99": 5429.2699999999995,
+      "zero_values": 0,
+      "int16_min_rail_count": 0,
+      "int16_max_rail_count": 0
+    },
+    "z": {
+      "count": 1598,
+      "min": -6890,
+      "max": 17420,
+      "mean": -1089.0093867334167,
+      "median": -1112.5,
+      "stddev_population": 1835.0031877113015,
+      "p01": -5773.03,
+      "p05": -4191.9,
+      "p95": 2296.2999999999943,
+      "p99": 3604.21,
+      "zero_values": 0,
+      "int16_min_rail_count": 0,
+      "int16_max_rail_count": 0
+    }
+  },
+  "native_vector_magnitude_statistics": {
+    "count": 1598,
+    "min": 1428.8222422680856,
+    "max": 22740.3092767007,
+    "mean": 4479.315050187229,
+    "median": 4253.307169255519,
+    "stddev_population": 1330.7551474699885,
+    "p01": 1942.023352139301,
+    "p05": 2876.809227304494,
+    "p95": 6811.740305355568,
+    "p99": 9279.410747426371
+  },
+  "within_packet_successive_vector_delta_counts": {
+    "count": 799,
+    "min": 10.954451150103322,
+    "max": 19369.440905715375,
+    "mean": 453.6569693982063,
+    "median": 246.46703633549052,
+    "stddev_population": 1034.8217630468464,
+    "p01": 19.64020920861729,
+    "p05": 40.19780240178711,
+    "p95": 1328.353725459513,
+    "p99": 4386.266593193474
+  },
+  "between_packet_successive_vector_delta_counts": {
+    "count": 798,
+    "min": 5.196152422706632,
+    "max": 20886.415417682376,
+    "mean": 465.95318441339094,
+    "median": 237.1687142099105,
+    "stddev_population": 1155.2691500827916,
+    "p01": 26.997774721070176,
+    "p05": 41.90538432439912,
+    "p95": 1394.4767524120832,
+    "p99": 4608.21690892894
+  },
+  "csv": {
+    "header": [
+      "host_received_at_ms",
+      "host_elapsed_ms",
+      "packet_index",
+      "sample_in_packet",
+      "x_counts",
+      "y_counts",
+      "z_counts"
+    ],
+    "rows": 1598,
+    "expected_rows": 1598,
+    "matching_row_count": 1598,
+    "row_count_matches": true,
+    "mismatches": []
+  },
+  "timing": {
+    "recording_duration_ms_wall": 91217,
+    "first_raw_elapsed_ms": 20.30000000447035,
+    "last_raw_elapsed_ms": 19282.30000000447,
+    "received_raw_span_ms_monotonic": 19262.0,
+    "recording_tail_after_last_rx_ms_wall": 71934,
+    "approx_received_packets_per_second_during_raw_span": 41.480635448032395,
+    "approx_received_sample_rows_per_second_during_raw_span": 82.96127089606479,
+    "raw_packet_interarrival_ms": {
+      "count": 798,
+      "min": 0.0,
+      "max": 2521.2000000029802,
+      "mean": 24.137844611528823,
+      "median": 0.7000000029802322,
+      "stddev_population": 95.8735100076856,
+      "p01": 0.0,
+      "p05": 0.0,
+      "p95": 82.91500000022337,
+      "p99": 98.89599999710909
+    },
+    "zero_monotonic_interarrival_pairs": 159,
+    "unique_monotonic_packet_arrivals": 640,
+    "unique_wall_ms_packet_arrivals": 452,
+    "gaps_over_100ms": [
+      {
+        "after_raw_packet": 0,
+        "gap_ms": 497.1000000014901
+      },
+      {
+        "after_raw_packet": 73,
+        "gap_ms": 226.70000000298023
+      },
+      {
+        "after_raw_packet": 198,
+        "gap_ms": 226.5
+      },
+      {
+        "after_raw_packet": 302,
+        "gap_ms": 102.0
+      },
+      {
+        "after_raw_packet": 381,
+        "gap_ms": 228.5
+      },
+      {
+        "after_raw_packet": 621,
+        "gap_ms": 407.6000000014901
+      },
+      {
+        "after_raw_packet": 683,
+        "gap_ms": 270.30000000447035
+      },
+      {
+        "after_raw_packet": 746,
+        "gap_ms": 2521.2000000029802
+      }
+    ],
+    "host_arrival_groups": {
+      "gap_threshold_1_ms": {
+        "burst_count": 348,
+        "frames_per_burst": {
+          "count": 348,
+          "min": 1,
+          "max": 4,
+          "mean": 2.295977011494253,
+          "median": 2.0,
+          "stddev_population": 1.3630113380003503,
+          "p01": 1.0,
+          "p05": 1.0,
+          "p95": 4.0,
+          "p99": 4.0
+        },
+        "note": "Host-arrival grouping heuristic, not sensor FIFO/air-time evidence."
+      },
+      "gap_threshold_2_ms": {
+        "burst_count": 312,
+        "frames_per_burst": {
+          "count": 312,
+          "min": 1,
+          "max": 4,
+          "mean": 2.5608974358974357,
+          "median": 2.0,
+          "stddev_population": 1.3992247724506521,
+          "p01": 1.0,
+          "p05": 1.0,
+          "p95": 4.0,
+          "p99": 4.0
+        },
+        "note": "Host-arrival grouping heuristic, not sensor FIFO/air-time evidence."
+      },
+      "gap_threshold_5_ms": {
+        "burst_count": 306,
+        "frames_per_burst": {
+          "count": 306,
+          "min": 1,
+          "max": 4,
+          "mean": 2.611111111111111,
+          "median": 3.0,
+          "stddev_population": 1.4104213228378812,
+          "p01": 1.0,
+          "p05": 1.0,
+          "p95": 4.0,
+          "p99": 4.0
+        },
+        "note": "Host-arrival grouping heuristic, not sensor FIFO/air-time evidence."
+      },
+      "gap_threshold_10_ms": {
+        "burst_count": 304,
+        "frames_per_burst": {
+          "count": 304,
+          "min": 1,
+          "max": 4,
+          "mean": 2.6282894736842106,
+          "median": 3.0,
+          "stddev_population": 1.4107163989655218,
+          "p01": 1.0,
+          "p05": 1.0,
+          "p95": 4.0,
+          "p99": 4.0
+        },
+        "note": "Host-arrival grouping heuristic, not sensor FIFO/air-time evidence."
+      }
+    },
+    "note": "Throughput is received data over this active span, not verified sensor ODR. Two rows in each packet share one host arrival time."
+  },
+  "start_command_count": 0,
+  "stop_command_count": 1,
+  "tx_records": [
+    {
+      "packet_index": 793,
+      "direction": "tx",
+      "characteristicUUID": "6e400002-b5a3-f393-e0a9-e50e24dcca9e",
+      "hex": "c9 00 00 00 00 00 00 00 00 00 00 00 00 00 00 c9",
+      "receivedAt": 1796086088707,
+      "elapsedMs": 19213.30000000447
+    }
+  ],
+  "post_stop_notifications": {
+    "stop_record_index": 793,
+    "stop_elapsed_ms": 19213.30000000447,
+    "rx_packets_after_stop_completion": 6,
+    "last_rx_after_stop_completion_ms": 69.0,
+    "note": "Late host notifications can be queued/buffered; this does not prove continued acquisition."
+  },
+  "diagnostics": {
+    "device_matches_capture": true,
+    "recent_notification_count": 32,
+    "recent_notifications_match_capture_rx_suffix": true,
+    "connected": true,
+    "lastConnectionError": null
+  },
+  "interpretation_limits": [
+    "Valid C9 bytes establish native XYZ count reception under the inspected firmware layout, not physical calibration.",
+    "The six values are two acceleration triplets; no separate angular velocity or gyro channel is identified.",
+    "Acceleration is not position or displacement. Gravity, scale, axes, sample timing and bias remain unverified.",
+    "No int16 rail hits do not by themselves prove no physical sensor clipping.",
+    "No sensor sequence number is present, so missing samples or transport losses cannot be quantified.",
+    "No C9 63 start command is captured: this file cannot assess activation latency or establish acquisition start."
+  ],
+  "derived_metrics": {
+    "csv": "hope-accel-derived.csv",
+    "metadata": "derived_metrics_metadata.json",
+    "script": "derive_accel_metrics.py",
+    "scope": "Acceleration magnitude in native counts and apparent inclination; no gyro, physical scale or sensor clock invented."
+  }
+}

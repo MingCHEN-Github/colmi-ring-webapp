@@ -406,7 +406,7 @@ export class ColmiRingService {
   /** A bounded, firmware-specific count stream. No g conversion or gyro inference. */
   async startHopeRawMotion(): Promise<void> {
     if (!this.isConnected()) throw new Error('Connect to the HOPE ring first');
-    if (!this.supportsHopeRawMotion()) throw new Error('Raw motion is verified only for RF20_V2.0 / HOPE_V1.1____260709');
+    if (!this.supportsHopeRawMotion()) throw new Error('Raw motion firmware test requires RF20_V2.0 with HOPE_V1.1____260709 or HOPE_Vdev____260709');
     if (this.hopeRawStartAttempt) return this.hopeRawStartAttempt;
     if (this.isHopeRawDevice() && ['waiting', 'streaming'].includes(this.hopeRawStatus.state)) return;
     if (this.hopeRawStopAttempt || this.hopeRawDevice) throw new Error('Stop the previous HOPE raw motion test first');
@@ -471,7 +471,7 @@ export class ColmiRingService {
     }
     if (!this.isConnected() || !this.isHopeRawDevice() || !this.supportsHopeRawMotion()) {
       this.hopeRawStatus.state = 'stop-pending';
-      this.hopeRawStatus.error = 'HOPE raw motion needs a stop when the same verified ring reconnects';
+      this.hopeRawStatus.error = 'HOPE raw motion needs a stop when the same HOPE ring reconnects';
       throw new Error(this.hopeRawStatus.error);
     }
     const generation = this.connectionGeneration;
