@@ -29,6 +29,7 @@ import { BlePacketCapture } from './ble-packet-capture';
 import {
   isHopeRawFirmware, createHopeRawStartPacket, createHopeRawStopPacket, decodeHopeRawPacket
 } from './hope-raw-protocol';
+import { HopeImuDecoder, isHopeImuFirmware, createHopeImuStartPacket } from './hope-imu-protocol';
 import {
   createGestureCapabilitiesPacket, createGestureSettingsReadPacket,
   createGestureModePacket, decodeQringGesturePacket, QringGesturePacket
@@ -120,6 +121,7 @@ export class ColmiRingService {
   private hopeRawStartAttempt: Promise<void> | null = null;
   private hopeRawStopAttempt: Promise<void> | null = null;
   private hopeRawAutoStop: ReturnType<typeof setTimeout> | null = null;
+  private readonly hopeImuDecoder = new HopeImuDecoder();
 
   /**
    * Initiates device discovery and establishes GATT connection to Colmi ring
@@ -377,7 +379,8 @@ export class ColmiRingService {
         indicate: this.notifyCharacteristic.properties.indicate
       } : null,
       lastConnectionError: this.lastConnectionError,
-      recentNotifications: this.recentNotifications.map(packet => ({ ...packet }))
+      recentNotifications: this.recentNotifications.map(packet => ({ ...packet })),
+      ...(this.supportsHopeImuMotion() ? { hopeImu: this.getHopeImuStatus() } : {})
     };
   }
 
@@ -387,8 +390,12 @@ export class ColmiRingService {
   }
 
   supportsHopeRawMotion(): boolean {
-    return isHopeRawFirmware(this.deviceInfo);
+    return isHopeRawFirmware(this.deviceInfo) || this.supportsHopeImuMotion();
   }
+
+  supportsHopeImuMotion(): boolean { return isHopeImuFirmware(this.deviceInfo); }
+
+  getHopeImuStatus() { return this.hopeImuDecoder.getStatus(); }
 
   getHopeRawStatus(): HopeRawStatus {
     return {
@@ -406,7 +413,7 @@ export class ColmiRingService {
   /** A bounded, firmware-specific count stream. No g conversion or gyro inference. */
   async startHopeRawMotion(): Promise<void> {
     if (!this.isConnected()) throw new Error('Connect to the HOPE ring first');
-    if (!this.supportsHopeRawMotion()) throw new Error('Raw motion firmware test requires RF20_V2.0 with HOPE_V1.1____260709 or HOPE_Vdev____260709');
+    if (!this.supportsHopeRawMotion()) throw new Error('Raw motion test requires a supported exact HOPE firmware revision on RF20_V2.0');
     if (this.hopeRawStartAttempt) return this.hopeRawStartAttempt;
     if (this.isHopeRawDevice() && ['waiting', 'streaming'].includes(this.hopeRawStatus.state)) return;
     if (this.hopeRawStopAttempt || this.hopeRawDevice) throw new Error('Stop the previous HOPE raw motion test first');
@@ -417,6 +424,7 @@ export class ColmiRingService {
       if (!isCurrent()) throw new Error('HOPE raw motion start cancelled or connection lost');
     };
     this.hopeRawStatus = { state: 'starting', packetCount: 0, sampleCount: 0, lastSamples: [], lastPacketAt: null, error: null };
+    this.hopeImuDecoder.reset();
     const attempt = (async () => {
       try {
         await this.stopGameMode();
@@ -437,7 +445,7 @@ export class ColmiRingService {
         this.hopeRawDevice = { device: this.device!, browserDeviceId: this.browserDeviceId };
         await this.sendCommand(createHopeRawStopPacket(), 'reset HOPE raw motion', isCurrent, false, true);
         assertCurrent();
-        await this.sendCommand(createHopeRawStartPacket(), 'start HOPE raw motion', isCurrent, false, true);
+        await this.sendCommand(this.supportsHopeImuMotion() ? createHopeImuStartPacket() : createHopeRawStartPacket(), 'start HOPE raw motion', isCurrent, false, true);
         assertCurrent();
         if (this.hopeRawStatus.state !== 'streaming') this.hopeRawStatus.state = 'waiting';
         this.hopeRawAutoStop = setTimeout(() => {
@@ -666,6 +674,21 @@ export class ColmiRingService {
         hex: Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join(' ')
       });
       if (this.recentNotifications.length > 32) this.recentNotifications.shift();
+      if (this.supportsHopeImuMotion() && (bytes[0] === 0xd0 || bytes[0] === 0xd1)) {
+        const result = this.hopeImuDecoder.push(bytes);
+        const status = this.hopeImuDecoder.getStatus();
+        this.hopeRawStatus.packetCount = status.packetCount;
+        this.hopeRawStatus.sampleCount = status.sampleCount;
+        if (result?.kind === 'sample') {
+          const sample = result.sample;
+          this.hopeRawStatus.lastSamples = [{ x: sample.axRaw, y: sample.ayRaw, z: sample.azRaw }];
+          this.hopeRawStatus.lastPacketAt = Date.now();
+          if (this.isHopeRawDevice() && ['starting', 'waiting', 'streaming'].includes(this.hopeRawStatus.state)) {
+            this.hopeRawStatus.state = 'streaming';
+          }
+        }
+        return;
+      }
       if (this.supportsHopeRawMotion()) {
         const raw = decodeHopeRawPacket(bytes);
         if (raw) {
@@ -1331,7 +1354,7 @@ export class ColmiRingService {
       const wireCommand = packet[0];
       // C9 has its own exact-firmware decoder in the internal listener. It must
       // never enter the legacy accelerometer/g-force or health decoding paths.
-      if (wireCommand === 0xc9) return null;
+      if (wireCommand === 0xc9 || (this.supportsHopeImuMotion() && (wireCommand === 0xd0 || wireCommand === 0xd1))) return null;
       // Qring's QCDataParser routes replies after masking bit 7. Keep the raw
       // opcode in diagnostics and retain the legacy raw-mode 0xA1 exception.
       // A health reply's payload error byte is still validated by its decoder.
@@ -1719,6 +1742,7 @@ export class ColmiRingService {
     this.hopeRawAutoStop = null;
     this.hopeRawStartAttempt = null;
     this.hopeRawStopAttempt = null;
+    this.hopeImuDecoder.reset();
     if (this.hopeRawDevice) {
       this.hopeRawStatus.state = 'stop-pending';
       this.hopeRawStatus.error = 'Connection lost; HOPE raw motion will be stopped when the same ring reconnects';

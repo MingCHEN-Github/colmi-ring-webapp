@@ -1,5 +1,7 @@
 'use client';
 
+import { isHopeImuFirmware } from '../lib/hope-imu-protocol';
+
 interface DebugInfoProps {
   isConnected: boolean;
   isPolling: boolean;
@@ -46,7 +48,7 @@ export function DebugInfo({ isConnected, isPolling, deviceInfo, rawDataSupported
         <div>Protocol: Qring UART (16-byte commands with checksum validation)</div>
         <div>Automatic polling: {isPolling ? 'Active' : 'Inactive'}</div>
         <div>Connection status: {isConnected ? 'Connected' : 'Disconnected'}</div>
-        <div>Raw motion: {hopeRawSupported ? 'HOPE C9 native acceleration counts — scale and timing unverified' : rawDataSupported ? 'Legacy R-series format enabled' : 'Unavailable — packet format and units not verified'}</div>
+        <div>Raw motion: {deviceInfo && isHopeImuFirmware(deviceInfo) ? 'HOPE six-axis research format — see Sensors for received samples and configuration' : hopeRawSupported ? 'HOPE C9 native acceleration counts — scale and timing unverified' : rawDataSupported ? 'Legacy R-series format enabled' : 'Unavailable — packet format and units not verified'}</div>
         <div className="text-blue-600 dark:text-blue-400">
           📊 Commands: Battery(3), Heart Rate(105), Steps({deviceInfo?.model === 'aero' ? 72 : 67})
         </div>

@@ -1,0 +1,84 @@
+{
+  "candidateImage": "docs/firmware/hope-imu-v1/HOPE_IMU1.unsigned.bin",
+  "candidateImageSha256": "ba9c8900220191799d41468e683416257daf12ac3d67d4edf13af7ea6b1f53db",
+  "specSha256": "9d2f7910fac4839a3b92e38a369e83a4f9920e54b949fd3f7131bf7b56277f4d",
+  "elfSha256": "5fe5021132b5fd559a79226ec2d876eb50336e8949a700a518265fcf1c12fa9a",
+  "patchCount": 10,
+  "patchIds": [
+    "hope_control_case",
+    "hope_main",
+    "hope_guard_worker",
+    "hope_guard_fifo",
+    "hope_guard_gesture_start",
+    "hope_guard_gesture_resume",
+    "hope_gyro_flag_store",
+    "hope_flash_ff_write",
+    "imu-runtime-identity",
+    "imu-code-with-preserved-ff-fill"
+  ],
+  "verifiedBranches": [
+    {
+      "site": "0x28512",
+      "symbol": "hope_control_case",
+      "destination": "0x7e35c",
+      "link": false
+    },
+    {
+      "site": "0x55f40",
+      "symbol": "hope_main",
+      "destination": "0x7dfd8",
+      "link": true
+    },
+    {
+      "site": "0x2dd40",
+      "symbol": "hope_guard_worker",
+      "destination": "0x7dfac",
+      "link": false
+    },
+    {
+      "site": "0x2d750",
+      "symbol": "hope_guard_fifo",
+      "destination": "0x7def8",
+      "link": false
+    },
+    {
+      "site": "0x2dd68",
+      "symbol": "hope_guard_gesture_start",
+      "destination": "0x7df5c",
+      "link": false
+    },
+    {
+      "site": "0x2ddc0",
+      "symbol": "hope_guard_gesture_resume",
+      "destination": "0x7df84",
+      "link": false
+    },
+    {
+      "site": "0x2d476",
+      "symbol": "hope_gyro_flag_store",
+      "destination": "0x7dea0",
+      "link": true
+    },
+    {
+      "site": "0x291fe",
+      "symbol": "hope_flash_ff_write",
+      "destination": "0x7e244",
+      "link": true
+    }
+  ],
+  "unsigned": true,
+  "checksPassed": [
+    "Both wrapper lengths, additive sum and MCUboot digest recomputed independently",
+    "Only declared nonoverlapping expected-byte payload patches differ",
+    "All generated branch destinations independently decoded to linked symbols",
+    "Linked executable text bytes match exact candidate payload",
+    "No mutable .data/.bss in linked blob",
+    "Original header256FF replacement fill source unchanged",
+    "Exact distinct runtime identity and matching RF20 model preserved",
+    "Signature absent: this is not a signed OTA release"
+  ],
+  "limits": [
+    "Does not establish physical board behavior or installed bootloader trust.",
+    "Ownership and flash-fill behavior require separate actual-image emulation results."
+  ]
+}

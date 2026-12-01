@@ -1,0 +1,26 @@
+{
+  "base_sha256": "204b0b8cf9eb75a1c350cae6cd3ce35b4ad6dd74dee2774251e08cb7932873ec",
+  "candidate_sha256": "ba9c8900220191799d41468e683416257daf12ac3d67d4edf13af7ea6b1f53db",
+  "candidate_size_bytes": 472324,
+  "blob_sha256": "0ff397cac02a5d6880417dbe62f9d88d022a59c97f396029e799302c001f3064",
+  "checks": [
+    "inactive legacy worker preserves all borrowed RAM",
+    "pending vendor work blocks acquisition without buffer access",
+    "stock gyro flag store preserves owner and nested busy bits",
+    "FIFO prologue trampoline and owner guard",
+    "gesture-start relocated literal and owner guard",
+    "gesture-resume prologue and owner guard",
+    "unsupported sensor fails closed without touching borrowed data",
+    "real binding starts then restores snapshot before releasing owner",
+    "old FF fill writes exactly4096 preserved FF bytes",
+    "old FF fill stops on first backend error",
+    "actual dispatcher retains idle legacy C963 toggle without RAM takeover",
+    "actual rapid C900/C964 creates fresh D1 session and resets sequence"
+  ],
+  "count": 12,
+  "limits": [
+    "CPU emulator with mocked I2C, clock and flash backend; not physical validation.",
+    "Original vendor function bodies are intercepted at verified continuation sites for trampoline ABI tests.",
+    "The actual unsigned candidate is loaded and all installed patch bytes are checked against the spec and original DEV1."
+  ]
+}

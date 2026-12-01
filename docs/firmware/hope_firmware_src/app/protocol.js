@@ -269,10 +269,12 @@ export async function imageSigner(raw) {
 
 // The DIS firmware-revision string inside the payload ("RF20_2.00.36_260709",
 // "HOPE_V1.1____260709"): what the ring reports once this image is running.
+export const HOPE_IMU_FIRMWARE = "HOPE_Vimu1___261201";
+
 export function imageFwRevision(raw) {
   let text = "";
   for (let i = 0x850; i < raw.length; i++) text += raw[i] >= 0x20 && raw[i] < 0x7f ? String.fromCharCode(raw[i]) : "\n";
-  const m = /(?:^|\n)(HOPE_V(?:dev|\d+\.\d+)[_A-Za-z0-9]*?\d{6}|[A-Z][A-Z0-9]{1,7}_\d+\.\d+\.\d+_\d{6})(?=\n)/m.exec(text);
+  const m = /(?:^|\n)(HOPE_Vimu1___261201|HOPE_V(?:dev|\d+\.\d+)[_A-Za-z0-9]*?\d{6}|[A-Z][A-Z0-9]{1,7}_\d+\.\d+\.\d+_\d{6})(?=\n)/m.exec(text);
   return m ? m[1] : "";
 }
 
@@ -281,6 +283,17 @@ export function imageFwRevision(raw) {
 // hardware string (0x2A27) reports the installed model.
 export const modelMatches = (image, ringHardware) =>
   !!ringHardware && image.model === ringHardware.replace(/\0/g, "").trim();
+
+// New IMU1 images require completed HOPE-signature verification. An unsigned
+// offline candidate, pending WebCrypto result, or model mismatch cannot be
+// overridden. Legacy image policy remains unchanged.
+export function imageFlashAllowed(image, ringHardware, override = false) {
+  if (!image) return false;
+  if (image.fwRevision === HOPE_IMU_FIRMWARE) {
+    return image.ok && modelMatches(image, ringHardware) && image.signer === "hope";
+  }
+  return (image.ok && modelMatches(image, ringHardware)) || override;
+}
 
 // ---- DFU (unchanged wire format; proven on R02 and the Aero) -----------------
 

@@ -1,0 +1,100 @@
+{
+  "schemaVersion": 1,
+  "base_sha256": "204b0b8cf9eb75a1c350cae6cd3ce35b4ad6dd74dee2774251e08cb7932873ec",
+  "model": "RF20_V2.0",
+  "base_firmware_revision": "HOPE_Vdev____260709",
+  "firmware_revision": "HOPE_Vimu1___261201",
+  "ram_reservations": [
+    {
+      "start": "0x2001324c",
+      "size": 492,
+      "why": "Borrow old gyro circular buffer only after broker ownership and all normal FIFO/configuration guards; reject previously enabled gyro; restore before release"
+    },
+    {
+      "start": "0x200156fd",
+      "size": 1,
+      "why": "Existing gyro flag becomes broker: bit0 preserved by patched original store, bit1 ownership, bits2..6 nested normal worker count, bit7 restart request; no runtime state read from borrowed buffer before ownership"
+    }
+  ],
+  "patches": [
+    {
+      "id": "hope_control_case",
+      "va": "0x28512",
+      "expect": "484b5a79",
+      "new": "55f023bf",
+      "why": "Preserve C9 controls and latch a fresh mode100 session for every new start command"
+    },
+    {
+      "id": "hope_main",
+      "va": "0x55f40",
+      "expect": "d7f76cfd",
+      "new": "28f04af8",
+      "why": "Main sensor consumer; preserves legacy worker outside mode100"
+    },
+    {
+      "id": "hope_guard_worker",
+      "va": "0x2dd40",
+      "expect": "fff7a6bd",
+      "new": "50f034b9",
+      "why": "Guard normal sensor state/FIFO callback"
+    },
+    {
+      "id": "hope_guard_fifo",
+      "va": "0x2d750",
+      "expect": "2de9f041",
+      "new": "50f0d2bb",
+      "why": "Guard every normal FIFO reader before borrowed gyro RAM can be written"
+    },
+    {
+      "id": "hope_guard_gesture_start",
+      "va": "0x2dd68",
+      "expect": "38b5114c",
+      "new": "50f0f8b8",
+      "why": "Guard gesture sensor reconfiguration; relocated PC-relative load in trampoline"
+    },
+    {
+      "id": "hope_guard_gesture_resume",
+      "va": "0x2ddc0",
+      "expect": "38b50023",
+      "new": "50f0e0b8",
+      "why": "Guard alternate sensor reconfiguration"
+    },
+    {
+      "id": "hope_gyro_flag_store",
+      "va": "0x2d476",
+      "expect": "074b1a70",
+      "new": "50f013fd",
+      "why": "Preserve old gyro flag bit0 and new ownership/busy broker bits"
+    },
+    {
+      "id": "hope_flash_ff_write",
+      "va": "0x291fe",
+      "expect": "31f0a1f9",
+      "new": "55f021f8",
+      "why": "Preserve old 4096-byte FF external-flash fill using verified header FF chunks"
+    },
+    {
+      "id": "imu-runtime-identity",
+      "va": "0x7d580",
+      "expect": "484f50455f566465765f5f5f5f323630373039",
+      "new": "484f50455f56696d75315f5f5f323631323031",
+      "why": "Gate the new timestamped six-axis wire format on an exact firmware revision"
+    },
+    {
+      "id": "imu-code-with-preserved-ff-fill",
+      "va": "0x7d80c",
+      "expect_fill": 255,
+      "length": 4096,
+      "new_file": "hope_imu.bin",
+      "new_sha256": "0ff397cac02a5d6880417dbe62f9d88d022a59c97f396029e799302c001f3064",
+      "pad_byte": 255,
+      "why": "Code occupies the old FF fill source only with its verified fill caller redirected above"
+    }
+  ],
+  "limitations": [
+    "Unsigned offline candidate, never ready for OTA as produced",
+    "No physical ring validation or signing performed",
+    "Nominal 25us sensor ticks; hardware sensor model and clock accuracy need validation",
+    "60-second firmware failsafe; normal vendor sensor processing is paused in dedicated mode100"
+  ]
+}

@@ -6,7 +6,7 @@ import {
   decodeImuTest, imuVerdict, IMU_TEST_ON, IMU_COUNTS_PER_G, KEY,
   imuAxisCal, imuMean, NO_REPLY, DANGEROUS, decodeHwStatus, decodeFwRevision,
   namePayload, NAME_RESTORE, RING_NAME, setTimePayload, decodeTodaySport, replyText, imageFwRevision,
-  imageSigner, imageTlvs,
+  imageSigner, imageTlvs, imageFlashAllowed, HOPE_IMU_FIRMWARE,
   IMU_COUNTS_PER_G_8G, heartRawPayload, spo2RawPayload, measureStopPayload,
   decodeHeartRaw, decodeSpo2Raw, selfTestPayload, decodeSelfTest,
 } from "./protocol.js";
@@ -161,6 +161,26 @@ if (existsSync(fw("R02_V3.0.bin"))) {
 }
 
 // release images: DIS string inside the payload, Colmi signature
+{
+  assert.equal(HOPE_IMU_FIRMWARE, "HOPE_Vimu1___261201");
+  const raw = new Uint8Array(0x900);
+  raw.set(new TextEncoder().encode(`${HOPE_IMU_FIRMWARE}\0`), 0x850);
+  assert.equal(imageFwRevision(raw), HOPE_IMU_FIRMWARE);
+  const imu = { ok: true, model: "RF20_V2.0", fwRevision: HOPE_IMU_FIRMWARE };
+  for (const signer of [undefined, null, "none", "colmi"]) {
+    assert.equal(imageFlashAllowed({ ...imu, signer }, "RF20_V2.0", false), false);
+    assert.equal(imageFlashAllowed({ ...imu, signer }, "RF20_V2.0", true), false,
+      "pending/unsigned/unknown IMU1 images cannot be forced through override");
+  }
+  assert.equal(imageFlashAllowed({ ...imu, signer: "hope" }, "RF20_V2.0"), true);
+  assert.equal(imageFlashAllowed({ ...imu, signer: "hope" }, "RF20CA_V2.0", true), false);
+  assert.equal(imageFlashAllowed({ ...imu, signer: "hope", ok: false }, "RF20_V2.0", true), false);
+  assert.equal(imageFlashAllowed(null, "RF20_V2.0", true), false);
+  const legacy = { ok: true, model: "RF20_V2.0", fwRevision: "HOPE_Vdev____260709", signer: null };
+  assert.equal(imageFlashAllowed(legacy, "RF20_V2.0"), true);
+  assert.equal(imageFlashAllowed({ ...legacy, ok: false }, "RF20_V2.0", true), true);
+}
+
 for (const [path, rev, signer] of [
   ["fw/releases/V1.0/RF20_V2.0_2.00.36_260709.bin", "RF20_2.00.36_260709", "colmi"],
   ["fw/releases/V1.1/HOPE_V1.1.bin", "HOPE_V1.1____260709", "none"],

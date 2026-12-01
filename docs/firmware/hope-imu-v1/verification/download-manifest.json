@@ -1,0 +1,22 @@
+[
+  {
+    "filename": "clang-15_1%3a15.0.7-0ubuntu0.22.04.3_amd64.deb",
+    "sha256": "2e29983cd32edf0657574f85291a1f236ae8969ee6b5eedc4d1040f7eb2afc33"
+  },
+  {
+    "filename": "libclang-common-15-dev_1%3a15.0.7-0ubuntu0.22.04.3_amd64.deb",
+    "sha256": "4e8bee56deed58a1c3da8354c6cb352b9b82a8bf9cfe44bfae5cc0ba34eade60"
+  },
+  {
+    "filename": "libclang-cpp15_1%3a15.0.7-0ubuntu0.22.04.3_amd64.deb",
+    "sha256": "e9bbe3180e2969fdf28603718bfc2c928bba637f2995ad304bc0dd9c6d90b93b"
+  },
+  {
+    "filename": "lld-15_1%3a15.0.7-0ubuntu0.22.04.3_amd64.deb",
+    "sha256": "d16a2e582892161de698f9727635f0a310be306a186c49d16a78cf429815505f"
+  },
+  {
+    "filename": "llvm-15_1%3a15.0.7-0ubuntu0.22.04.3_amd64.deb",
+    "sha256": "dbe4af895b6d422aa5cced39e47c7496e8357ecbac91db8ee53f2d7ad5c98911"
+  }
+]

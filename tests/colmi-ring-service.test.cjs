@@ -30,6 +30,7 @@ function loadTypeScript(filename) {
 const { ColmiRingService } = loadTypeScript(path.resolve(__dirname, '../lib/colmi-ring-service.ts'));
 const { COLMI_BLE_CONFIG, DEVICE_INFO_CONFIG, createRingRequestOptions, makePacket } = loadTypeScript(path.resolve(__dirname, '../lib/constants.ts'));
 const { hopeRawCaptureToCsv } = loadTypeScript(path.resolve(__dirname, '../lib/hope-raw-protocol.ts'));
+const { HOPE_IMU_REVISION, hopeImuCaptureToCsv } = loadTypeScript(path.resolve(__dirname, '../lib/hope-imu-protocol.ts'));
 
 function deferred() {
   let resolve;
@@ -163,6 +164,56 @@ function hopeFrame(values = [1, -2, 32767, -32768, 0, 1234]) {
   values.forEach((value, index) => view.setInt16(index * 2, value, true));
   return makePacket(0xc9, payload);
 }
+
+function imuMetadataFrame() {
+  return makePacket(0xd1, Uint8Array.of(1, 0x6c, 0x4c, 0x4c, 0x44, 0x46, 0x20, 0xa8, 0x61, 0, 0, 104, 0, 7));
+}
+function imuFrames(sequence = 0, ticks = 1000) {
+  const a = new Uint8Array(14); const b = new Uint8Array(14);
+  const av = new DataView(a.buffer); const bv = new DataView(b.buffer);
+  a[0] = 0x10; b[0] = 0x11;
+  av.setUint32(1, sequence, true); bv.setUint32(1, sequence, true);
+  av.setUint32(5, ticks, true); av.setInt16(9, -100, true); av.setInt16(11, 200, true);
+  [300, -400, 500, -600].forEach((value, index) => bv.setInt16(5 + index * 2, value, true));
+  return [makePacket(0xd0, a), makePacket(0xd0, b)];
+}
+
+test('IMU research firmware sends C964 and exports genuine six-axis records only after metadata', async (t) => {
+  const ring = mockRing(t, { name: 'HOPE Ring', metadata: { ...hopeMetadata, firmwareRevision: HOPE_IMU_REVISION } });
+  await ring.service.connect();
+  assert.equal(ring.service.supportsHopeRawMotion(), true);
+  assert.equal(ring.service.supportsHopeImuMotion(), true);
+  assert.equal(ring.service.isRawDataSupported(), false);
+  const legacy = []; const health = [];
+  await ring.service.startNotifications(value => health.push(value), value => legacy.push(value));
+  ring.service.startPacketCapture();
+  await ring.service.startHopeRawMotion();
+  assert.deepEqual(ring.sessions[0].writes.map(write => write.data.slice(0, 2)), [[0xc9, 0], [0xc9, 100]]);
+  for (const frame of imuFrames()) emitPacket(ring, frame);
+  assert.equal(ring.service.getHopeImuStatus().sampleCount, 0);
+  emitPacket(ring, imuMetadataFrame());
+  for (const frame of imuFrames()) emitPacket(ring, frame);
+  assert.equal(ring.service.getHopeRawStatus().state, 'streaming');
+  assert.equal(ring.service.getHopeImuStatus().lastSample.gxRaw, -400);
+  assert.equal(ring.service.getHopeImuStatus().lastSample.deviceTimeUs, 25000);
+  assert.equal(ring.service.getConnectionDiagnostics().hopeImu.metadata.sampleRateHz, 104);
+  assert.equal(legacy.length, 0); assert.equal(health.length, 0);
+  assert.match(hopeImuCaptureToCsv(ring.service.exportPacketCapture()), /-100,200,300,-400,500,-600/);
+  await ring.service.stopHopeRawMotion();
+  assert.deepEqual(ring.sessions[0].writes.at(-1).data.slice(0, 2), [0xc9, 0]);
+});
+
+test('IMU partial samples cannot span reconnect and the stream never automatically resumes', async (t) => {
+  const ring = mockRing(t, { metadata: { ...hopeMetadata, firmwareRevision: HOPE_IMU_REVISION } });
+  await ring.service.connect(); await ring.service.startHopeRawMotion();
+  emitPacket(ring, imuMetadataFrame()); emitPacket(ring, imuFrames()[0]);
+  ring.drop(); await ring.service.reconnect();
+  assert.deepEqual(ring.sessions[1].writes.map(write => write.data.slice(0, 2)), [[0xc9, 0]]);
+  emitPacket(ring, imuFrames()[1]);
+  assert.equal(ring.service.getHopeImuStatus().sampleCount, 0);
+  assert.equal(ring.service.getHopeImuStatus().metadata, null);
+  assert.equal(ring.service.getHopeRawStatus().state, 'idle');
+});
 
 test('HOPE starts once using stop then start, and counts two native samples without legacy callbacks', async (t) => {
   const ring = mockRing(t, { name: 'COLMI AERO', metadata: hopeMetadata });

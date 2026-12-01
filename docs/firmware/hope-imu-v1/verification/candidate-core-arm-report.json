@@ -1,0 +1,14 @@
+{
+  "candidateImage": "docs/firmware/hope-imu-v1/HOPE_IMU1.unsigned.bin",
+  "candidateImageSha256": "ba9c8900220191799d41468e683416257daf12ac3d67d4edf13af7ea6b1f53db",
+  "armFunctionCalls": 42,
+  "checksPassed": [
+    "ARM EABI callee registers and stack preserved on every call",
+    "D0 two-part signed axes/sequence/timestamp/flags/checksums match independent wire fixture",
+    "D1 metadata bytes match independent fixture",
+    "all six FIFO channel orderings emit exactly once",
+    "missing channel across TAG_CNT wrap never fabricates a sample",
+    "uint32 sensor timestamp and sequence wrap preserved"
+  ],
+  "scope": "Core functions executed directly from exact candidate container bytes in Unicorn; no physical ring or ownership/hook proof."
+}

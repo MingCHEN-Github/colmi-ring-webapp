@@ -9,7 +9,7 @@ import {
   NO_REPLY, DANGEROUS, imuAxisCal, imuMean, IMU_COUNTS_PER_G, decodeHwStatus, decodeFwRevision,
   WIPE_HISTORY, RING_NAME, namePayload, NAME_RESTORE, setTimePayload, decodeTodaySport, replyText, imageSigner,
   IMU_COUNTS_PER_G_8G, heartRawPayload, spo2RawPayload, measureStopPayload, decodeHeartRaw, decodeSpo2Raw,
-  selfTestPayload, decodeSelfTest,
+  selfTestPayload, decodeSelfTest, imageFlashAllowed, HOPE_IMU_FIRMWARE,
 } from "./protocol.js?v=22";
 
 const $ = (id) => document.getElementById(id);
@@ -648,9 +648,7 @@ $("send").onclick = async () => {
 // ---- firmware image ----------------------------------------------------------
 
 function flashAllowed() {
-  const info = state.fwInfo;
-  if (!info) return false;
-  return (info.ok && modelMatches(info, state.hw)) || $("override").checked;
+  return imageFlashAllowed(state.fwInfo, state.hw, $("override").checked);
 }
 
 function renderImage() {
@@ -677,6 +675,10 @@ function renderImage() {
   if (info.signer === "colmi") line("• signed with Colmi's RF20 key: installs on a stock ring; a ring re-keyed to HOPE's key turns it away", "dim");
   if (info.signer === "hope") line("• signed with HOPE's key: installs only on a ring re-keyed to HOPE's key (docs/FLEET_REKEY.md); a stock ring turns it away", "dim");
   if (info.signer === "none") line("✗ signed with neither Colmi's nor HOPE's key: no ring installs it (a stock ring turned V1.1 away twice, 2026-11-26)", "err");
+  const imuImage = info.fwRevision === HOPE_IMU_FIRMWARE;
+  if (imuImage && info.signer !== "hope") {
+    line("IMU1 flashing requires a verified HOPE signature. Unsigned candidates and pending or unknown signatures are blocked.", "err");
+  }
   let mismatch = false;
   if (!state.write) line("• connect to compare the model with the ring", "dim");
   else if (!state.hw) {
@@ -689,7 +691,7 @@ function renderImage() {
     line(`✗ ring runs ${state.hw}; the ring rejects a ${info.model || "different"} image`, "err");
   }
   const failed = !info.ok || mismatch;
-  $("overrideRow").classList.toggle("hidden", !failed);
+  $("overrideRow").classList.toggle("hidden", !failed || imuImage);
   if (!failed) $("override").checked = false;
   refreshButtons();
 }

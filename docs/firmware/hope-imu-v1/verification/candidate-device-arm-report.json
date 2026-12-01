@@ -1,0 +1,19 @@
+{
+  "candidateImage": "docs/firmware/hope-imu-v1/HOPE_IMU1.unsigned.bin",
+  "candidateImageSha256": "ba9c8900220191799d41468e683416257daf12ac3d67d4edf13af7ea6b1f53db",
+  "armFunctionCallsIncludingCoreChecks": 54,
+  "uartFramesCaptured": 5,
+  "checksPassed": [
+    "All core ARM-machine checks included",
+    "ARM callback ABI read/write/time/send functions exercised",
+    "Sensor setup and mandatory register readback",
+    "200ms warmup emits no fabricated samples",
+    "D1 then paired D0 hardware-time frames with valid checksums",
+    "TX refusal preserves sequence gap and TX-drop flag",
+    "External gyro config change rejected",
+    "Failed restoration retains active+pending state and blocks polling",
+    "Successful retry restores all saved registers except intentional timestamp reset",
+    "Alternative WHO_AM_I rejected before any sensor write"
+  ],
+  "scope": "Core and device functions executed directly from exact candidate container bytes; mocked sensor ports, not candidate hook ownership or physical board."
+}

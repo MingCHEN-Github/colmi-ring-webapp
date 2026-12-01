@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "verifiedAt": "2026-12-01",
+  "candidate": "../HOPE_IMU1.unsigned.bin",
+  "candidateSha256": "ba9c8900220191799d41468e683416257daf12ac3d67d4edf13af7ea6b1f53db",
+  "bytes": 472324,
+  "hardwareRevision": "RF20_V2.0",
+  "firmwareRevision": "HOPE_Vimu1___261201",
+  "unsigned": true,
+  "signingPerformed": false,
+  "flashPerformed": false,
+  "physicalSixAxisReception": "not tested; requires owner signing, installation and a ring capture",
+  "rebuild": {
+    "byteIdentical": true,
+    "compiler": "Ubuntu Clang 15.0.7",
+    "blobBytes": 2980
+  },
+  "verification": {
+    "actualCandidateArmBindingChecks": {
+      "passed": 12,
+      "report": "binding-emulation.json"
+    },
+    "firmwareHostCoreTests": "pass with address/undefined-behavior sanitizers",
+    "firmwareHostAcquisitionTests": "pass with address/undefined-behavior sanitizers; leak detection disabled because execution environment uses ptrace, no heap is used",
+    "candidateBuilderAndSignatureGuardTests": {
+      "command": "python3 tests/hope_candidate_test.py",
+      "passed": 12
+    },
+    "dashboardNodeTestFiles": {
+      "command": "node --test tests/*.test.cjs",
+      "passed": 7
+    },
+    "cEncoderToDashboardRoundTrip": "pass; part of tests/hope-imu-protocol.test.cjs",
+    "companionProtocolTests": "pass",
+    "typescript": "pass: npm run type-check",
+    "eslint": "pass for changed TS/TSX/CJS files",
+    "productionBuild": "pass: npm run build; existing Google Font downloads required network access",
+    "diffWhitespace": "pass: git diff --check",
+    "independentCandidateLayout": {
+      "passed": true,
+      "patches": 10,
+      "branches": 8,
+      "report": "candidate-layout-report.json"
+    },
+    "actualCandidateArmAcquisition": {
+      "passed": true,
+      "functionCallsIncludingCore": 54,
+      "report": "candidate-device-arm-report.json"
+    }
+  },
+  "sourceSha256": {
+    "docs/firmware/hope_firmware_src/firmware/imu/build_candidate.py": "85a89a9c762b92bf2e2324bcc3ba30c15285d92d9fccbf033c2f343498ee2217",
+    "docs/firmware/hope_firmware_src/firmware/imu/hope_imu.c": "2e630ff6b502df06ef77296cbd030cc154f73bc8472293eb3284f8e6e0bd6bf1",
+    "docs/firmware/hope_firmware_src/firmware/imu/hope_imu.h": "b33e4a01d7b28162a23d23063bd9cd088481dd8bb939f5c6909cbe5b7bea1811",
+    "docs/firmware/hope_firmware_src/firmware/imu/hope_imu_device.c": "258629c91ec23642c7881929cedf7cb08b6a31ee938ba82a5965e850af3b3904",
+    "docs/firmware/hope_firmware_src/firmware/imu/hope_imu_device.h": "cc2c97325d80e7131e2620bcdd75a84a76d7377420166b6558bc72998aa039bb",
+    "docs/firmware/hope_firmware_src/firmware/imu/hope_imu_device_test.c": "875fd23af09a89e9c708691b7a74f79c6a93bc43c54869806e15cc9dbf887a67",
+    "docs/firmware/hope_firmware_src/firmware/imu/hope_imu_rf20.c": "448afa88fbe97f1fce813c8e39f27278a4ea77ac3a6f8f93ca6675e678272275",
+    "docs/firmware/hope_firmware_src/firmware/imu/hope_imu_test.c": "09debee8b0f703a66412d91f4d973e51cd4f8f692f48551bb6956ffc08c0d6d3",
+    "docs/firmware/hope_firmware_src/firmware/imu/hope_imu_trampolines.S": "0bfde13bc5372883ed2a3612ec208b377f84348398a8838b5b3d381ca6f90793",
+    "lib/colmi-ring-service.ts": "59cfb2ed148f0e4bbc066306e5924b001ce98eae601f9b461c6e4573b5e007df",
+    "lib/hope-imu-protocol.ts": "a2e4d8c0f6ad5058e47dc492e75fed6537c046e873f92a85930d00767e3d7337",
+    "tools/hope_candidate.py": "71401f06f30f0b961d23a09b2336587838c35ddd78eeff277318ceed64f57d9a"
+  },
+  "limits": [
+    "Hardware sensor I/O, BLE throughput, current draw, stack high-water and recovery have not been physically tested.",
+    "25 us sensor tick duration and engineering-unit scales are nominal until calibrated on the ring.",
+    "External-flash fill adapter changes one 4096-byte call into sixteen 256-byte calls; byte/error behavior is emulated, physical timing and concurrency still need validation.",
+    "This is acquisition firmware; no fall detector or clinical performance is established."
+  ]
+}

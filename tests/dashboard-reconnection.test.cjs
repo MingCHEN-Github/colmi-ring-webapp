@@ -27,6 +27,7 @@ function loadSourceModule(filename) {
 }
 
 const hopeProtocol = loadSourceModule(path.resolve(__dirname, '../lib/hope-raw-protocol.ts'));
+const hopeImuProtocol = loadSourceModule(path.resolve(__dirname, '../lib/hope-imu-protocol.ts'));
 
 // Exercise the actual component hooks with controlled timers and Bluetooth promises.
 // Child cards remain inert JSX nodes; no DOM or physical Bluetooth device is needed.
@@ -93,6 +94,7 @@ function mountComponent(file, props = {}, { strict = false, dependencies = {}, u
       if (name === 'react') return react;
       if (name === 'react/jsx-runtime') return { jsx, jsxs: jsx };
       if (name === '../lib/hope-raw-protocol') return hopeProtocol;
+      if (name === '../lib/hope-imu-protocol') return hopeImuProtocol;
       return new Proxy({}, { get: (_, key) => key });
     },
     console: { log() {}, warn() {}, error() {} },
@@ -1027,6 +1029,29 @@ test('development HOPE panel distinguishes static C9 confirmation from physical 
   await app.flush();
   assert.deepEqual(ring.calls, ['capture-start', 'hope-start']);
   assert.equal(ring.rawStarts, 0);
+});
+
+test('six-axis HOPE panel displays measured gyro fields and sensor time without starting capture', async (t) => {
+  const ring = fakeHopeRawRing();
+  ring.getDeviceInfo = () => ({
+    name: 'HOPE Ring', model: 'unknown', hardwareRevision: 'RF20_V2.0',
+    firmwareRevision: 'HOPE_Vimu1___261201', softwareRevision: null,
+  });
+  ring.getHopeImuStatus = () => ({
+    metadata: { whoAmI: 0x6c, sampleRateHz: 104, timestampTickNs: 25000, accelGPerCount: 0.000244, gyroDpsPerCount: 0.07 },
+    lastSample: { sequence: 12, deviceTimeUs: 25000, axRaw: 1, ayRaw: 2, azRaw: 3, gxRaw: -456, gyRaw: 5, gzRaw: 6, qualityFlags: 2 },
+    missingSamples: 3, incompleteRecords: 1, invalidFrames: 0, error: null,
+  });
+  const app = mountComponent('components/HopeRawMotionPanel.tsx', { ringService: ring, isConnected: true });
+  t.after(() => app.unmount());
+  await app.advance(1000);
+  assert.deepEqual(ring.calls, []);
+  assert.match(app.textContent, /six-axis IMU test/);
+  assert.match(app.textContent, /-456/);
+  assert.match(app.textContent, /25000/);
+  assert.match(app.textContent, /Missing sequence records:\s+3/);
+  assert.equal(findButton(app, 'Download six-axis CSV').props.disabled, true);
+  assert.doesNotMatch(app.textContent, /C9 protocol confirmed/);
 });
 
 test('Stop All reads the current raw service mode before the next dashboard polling tick', async (t) => {

@@ -3,6 +3,7 @@
  */
 
 import type { ColmiRingService } from './colmi-ring-service';
+import type { HopeImuStatus } from './hope-imu-protocol';
 
 /** Discovery choices apply to one user-initiated Bluetooth chooser. */
 export interface RingConnectionOptions {
@@ -41,6 +42,8 @@ export interface RingConnectionDiagnostics {
   notifyProperties: { notify: boolean; indicate: boolean } | null;
   lastConnectionError: string | null;
   recentNotifications: Array<{ receivedAt: number; hex: string }>;
+  /** Present for the exact six-axis research firmware, including readback and loss counters. */
+  hopeImu?: HopeImuStatus;
 }
 
 /**

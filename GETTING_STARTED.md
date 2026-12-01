@@ -243,6 +243,56 @@ The wire format is `C9 | X0 Y0 Z0 X1 Y1 Z1 | 00 00 | checksum`, where each axis 
 
 The displayed values and CSV are native counts. Their physical scale, axis orientation, and individual sensor timestamps have not been established. Both samples in a packet retain the same browser arrival time in CSV; do not infer the sensor frequency or fall-detection thresholds from those times. The legacy g-based motion tools remain gated. This implementation has software tests; actual `C9` notifications must still be verified on the ring. [DEV1 firmware evidence](docs/firmware/hope-dev1-analysis.json) and [V1.1 evidence](docs/firmware/hope-v1.1-analysis.json) record the analyzed file hashes and code locations. No firmware flashing is part of this test.
 
+#### Collecting six-axis data with HOPE IMU1
+
+This requires the **new** `RF20_V2.0` / `HOPE_Vimu1___261201` research image. Reinstalling `HOPE_DEV1_oursigned.bin` does not add gyro data. The acquisition source and its build instructions are in [`firmware/imu/`](docs/firmware/hope_firmware_src/firmware/imu/). The image must be signed by your team's accepted HOPE key before installation; the unsigned build is for offline review and emulation.
+
+The built candidate is [`HOPE_IMU1.unsigned.bin`](docs/firmware/hope-imu-v1/HOPE_IMU1.unsigned.bin), accompanied by its [manifest](docs/firmware/hope-imu-v1/HOPE_IMU1.manifest.json). Your teammate can sign it on the machine that already holds the accepted team key. The following is a command template; the private key stays with its owner:
+
+```bash
+python3 docs/firmware/hope_firmware_src/tools/fw_container.py sign \
+  docs/firmware/hope-imu-v1/HOPE_IMU1.unsigned.bin \
+  --key /secure/path/team-signing-key.pem \
+  --out docs/firmware/hope-imu-v1/HOPE_IMU1.signed.bin
+```
+
+Then verify both the signature and that the signed payload is exactly this reviewed candidate:
+
+```bash
+python3 tools/hope_candidate.py verify-release \
+  --candidate docs/firmware/hope-imu-v1/HOPE_IMU1.unsigned.bin \
+  --manifest docs/firmware/hope-imu-v1/HOPE_IMU1.manifest.json \
+  --signed docs/firmware/hope-imu-v1/HOPE_IMU1.signed.bin \
+  --public-key docs/firmware/hope_firmware_src/keys/our_signing_key.pub.pem \
+  --output-manifest docs/firmware/hope-imu-v1/HOPE_IMU1.signed.manifest.json
+```
+
+The supplied companion uploader is separate from the dashboard:
+
+```bash
+python3 docs/firmware/hope_firmware_src/tools/serve_app.py --no-adb --port 8091
+```
+
+Forward remote port 8091 to your Mac and open `http://localhost:8091` in standalone Chrome. Stop recording and disconnect the dashboard and Qring, connect in the companion app, and select the **signed** image under Firmware. With the file picker, download the signed file onto the Mac first. Check that the image and ring both report `RF20_V2.0`, then select **Flash**. The new IMU image requires a verified HOPE signature and matching model; the override cannot bypass these checks. Keep a known-good recovery image and use a test ring for the initial physical validation. No bootloader change is part of this procedure.
+
+After signing, signature verification and flashing on matching hardware:
+
+1. Restart the dashboard if needed, hard-refresh Chrome on the Mac, reconnect, and confirm the exact new firmware revision in Advanced.
+2. Open **Sensors** or **Advanced → HOPE custom firmware: six-axis IMU test**.
+3. Download any previous recording. Select **Start packet recording**, then **Start HOPE raw test**. Recording must begin first to capture the session metadata.
+4. Hold the ring still, then rotate it gently about each axis. The panel must receive sensor metadata and complete six-axis records; a successful start request alone is insufficient.
+5. Select **Stop HOPE raw test**, then **Stop recording**. Download **packet JSON**, **six-axis CSV**, and Bluetooth diagnostics. The dashboard attempts to stop after 30 seconds, and the firmware has a separate 60-second limit.
+
+The CSV includes:
+
+```text
+session_index,sequence,device_time_us,ax_raw,ay_raw,az_raw,gx_raw,gy_raw,gz_raw,quality_flags,...
+```
+
+The six axis columns are signed sensor counts. Conversion factors and register readback are included in the CSV; acceleration scales are in g/count and gyro scales in degrees/second/count. `device_time_us` comes from unwrapped hardware sensor ticks with a nominal 25 µs resolution. The sensor clock is independent of wall-clock time; browser timestamps remain separate columns. Sessions reset at the metadata boundary. Missing or corrupt fragments are discarded, and missing axes are not synthesized.
+
+For initial physical validation, verify the configured rate and ranges against readback, stationary acceleration magnitude near 1 g, stable stationary gyro bias, and gyro responses to controlled axis rotations. Inspect quality flags and sequence gaps, including during stop/restart and a longer connection trial. Finger orientation and mounting must be recorded for later fall-detection experiments. A successful software test or firmware transfer does not establish sensor calibration or fall-detection accuracy.
+
 #### Investigating AERO gestures and motion
 
 The connected RF20CA ring has been observed returning battery and step readings.

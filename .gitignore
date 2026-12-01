@@ -26,6 +26,7 @@ next-env.d.ts
 # Misc
 .DS_Store
 *.pem
+!/docs/firmware/hope_firmware_src/keys/our_signing_key.pub.pem
 
 # Debug
 npm-debug.log*
@@ -43,6 +44,11 @@ lerna-debug.log*
 
 # TypeScript
 *.tsbuildinfo
+
+# Firmware development intermediates
+__pycache__/
+*.py[cod]
+/docs/firmware/hope-imu-v1/*.o
 
 # IDE
 .vscode/*

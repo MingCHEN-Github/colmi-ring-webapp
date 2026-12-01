@@ -1,0 +1,181 @@
+{
+  "firmware": {
+    "path": "/SSD_LLM/colmi-ring-webapp/data_collection_test/HOPE_DEV1_oursigned.bin",
+    "size": 472400,
+    "sha256": "204b0b8cf9eb75a1c350cae6cd3ce35b4ad6dd74dee2774251e08cb7932873ec",
+    "va_equals_file_offset_plus": "0xffb0"
+  },
+  "method": "Read-only exact-image bytes plus independent LLVM Thumb disassembly and byte-identical V1.1 Ghidra decompilation. No signing or flashing.",
+  "hooks": [
+    {
+      "va": "0x28512",
+      "expected": "484b5a79",
+      "resume": "0x28520",
+      "role": "Inline C9 dispatcher branch. Replacement tail branch enters an assembly case stub that preserves the parent dispatcher stack frame, calls the control helper, and branches to the original epilogue. The helper preserves legacy selector99 behavior and latches a new session for selector100."
+    },
+    {
+      "va": "0x55f40",
+      "expected": "d7f76cfd",
+      "role": "Main-loop BL to old worker0x2da1c; replace BL with new main wrapper, call old worker only when not owned."
+    },
+    {
+      "va": "0x2dd40",
+      "expected": "fff7a6bd",
+      "role": "Timer callback tailB.W to normal worker0x2d890. Newwrapper can track busy and skip while acquisition owned."
+    },
+    {
+      "va": "0x2d750",
+      "expected": "2de9f041",
+      "resume": "0x2d754",
+      "displaced": "push.w {r4-r8,lr}",
+      "role": "All existing normalFIFO writes pass reader; guardblocks oldgyrobuffer overwrite during ownership."
+    },
+    {
+      "va": "0x2dd68",
+      "expected": "38b5114c",
+      "resume": "0x2dd6c",
+      "displaced": "push {r3-r5,lr};ldr r4,[pc,#68] loads0x2001304e",
+      "role": "Gesture-start reconfiguration guard; trampoline must replace PC-relative load with explicitconstant."
+    },
+    {
+      "va": "0x2ddc0",
+      "expected": "38b50023",
+      "resume": "0x2ddc4",
+      "displaced": "push {r3-r5,lr};movs r3,#0",
+      "role": "Gesture-resume reconfiguration guard."
+    },
+    {
+      "va": "0x291fe",
+      "expected": "31f0a1f9",
+      "role": "Old4096B FF-buffer flash_area_write call. Must route through equivalent allFF fill adapter before reusing oldFF region."
+    },
+    {
+      "va": "0x2d476",
+      "expected": "074b1a70",
+      "resume": "0x2d47a",
+      "displaced": "ldr r3,[pc,#28] loads0x200156fd;strb r2,[r3], withr2=1",
+      "role": "Potential preserve-lowbit gyroflag writer hook needed if0x200156fd holds separate new ownership/busy bitfield."
+    }
+  ],
+  "control": {
+    "handler_va": "0x28512",
+    "expected": "484b5a79632a0cbf002242785a7103b05df804fb",
+    "selector_ram": "0x200122df",
+    "legacy_selector": 99,
+    "candidate_selector": 100,
+    "stop": 0,
+    "behavior": "If previousselector99 anyC9 clearsit; otherwise selector=request[1]. Thus C900 followedC964 is deterministic; C964 alone is not whilelegacy99active. No C9 command acknowledgement.",
+    "new_candidate_behavior": "The candidate intercepts C9 requests through the verified inline dispatcher case. Rapid C900/C964 between main polls latches restart, restores and releases the prior session, then emits fresh D1 metadata with reset D0 sequence. Native idle C963 toggle semantics are unchanged."
+  },
+  "transport": {
+    "packet_builder": {
+      "va": "0x55508",
+      "signature": "void(uint8 opcode, const void *payload, unsigned length)",
+      "max_payload_per_frame": 14,
+      "note": "Lengths>14 are fragmented but no sequence/header inserted by wrapper; rootprotocol must provide its ownfragments."
+    },
+    "queue_send": {
+      "va": "0x297d4",
+      "signature": "void(const uint8 frame[16])",
+      "enabled_byte": "0x200122fe",
+      "queue_base": "0x20012306",
+      "read_index_u16_offset": 0,
+      "write_index_u16_offset": 2,
+      "data_offset": 4,
+      "slots": 128,
+      "stock_full_check": false
+    },
+    "queue_wake": {
+      "va": "0x297bc",
+      "signature": "void(void)",
+      "expected": "044b1a7822b901204e211870fff7e4bf7047",
+      "behavior": "If20015031 iszero, stores1 and posts event(1,0x4e) through29794/4318c. Callafterinterruptrestore."
+    },
+    "uart_notify": {
+      "va": "0x278d0",
+      "signature": "int(const void *data, unsigned length)",
+      "enabled_byte": "0x20013efe",
+      "route": "Attribute0x66068 thenBLEnotify3c2c0; currentdrain sends16Bframes."
+    }
+  },
+  "flash_ff_reuse": {
+    "region_va": "0x7d80c",
+    "length": 4096,
+    "all_ff": true,
+    "literal_ref_va": "0x2921c",
+    "caller_va": "0x291cc",
+    "warning": "Not unused padding. Originalcaller uses this as4096B source for external-flash fill; injectingcodewithoutadapter corrupts that behavior.",
+    "replacement_ff_source_va": "0x10020",
+    "verified_ff_length": 2016,
+    "write_api_va": "0x5a544",
+    "signature": "int(flash_area *r0, signed_offset r1, const void *r2, unsigned length r3)",
+    "contract": "Checks offset>=0 andoffset+length<=area.size; callsbackend.write(area.device, area.offset+offset,buffer,length).",
+    "chunk_feasibility": "SameAPIusedby29220forvariable-lengthhistorywrites, notonly4096erasefill. Aligned256B chunks arecompatiblewithobservedAPI. Preserve firstbackendfailure anddo notcontinue."
+  },
+  "memory": {
+    "bss_zero_start": "0x20001588",
+    "bss_zero_end_exclusive": "0x200160dc",
+    "startup_clear_va": "0x42f48",
+    "old_gyro_buffer": {
+      "va": "0x2001324c",
+      "length": 492,
+      "writer": "0x2d424 calledonlyby0x2d750",
+      "metadata": "Sensorstruct0x2001304e+504/+506/+508 indices/count."
+    },
+    "candidate_control_byte": {
+      "va": "0x200156fd",
+      "observed_direct_literal_ref_va": "0x2d494",
+      "observed_writer_va": "0x2d478",
+      "observed_stock_values": "BSS0; originalgyrocollector stores1. No identified reader.",
+      "candidate_use": "Implemented broker: bit0 stock flag; bit1 owner; bits2..6 nested busy count; bit7 restart. The original flag writer is patched to OR bit0, preserving broker bits."
+    },
+    "scope_limit": "Static call graph and CPU emulation establish the guarded borrowing behavior; physical concurrency, sensor, power and driver behavior still require validation. No arbitrary free-RAM claim is made.",
+    "superseded_binding_problem": "vendor_busy/magic inside oldbuffer canbe overwritten duringnormalacquisition and mayclobber normalbuffer whileinactive.",
+    "final_binding_resolution": "Separate broker byte at0x200156fd: bit0 preserves the stock gyro flag, bit1 is ownership, bits2..6 count nested vendor entries, bit7 latches restart. Brief IRQ masking protects broker updates. The old492-byte gyro buffer is untouched before exclusive ownership and gyro-disabled readback, and remains owned until register restoration succeeds."
+  },
+  "clock": {
+    "wrapper_va": "0x5604c",
+    "expected": "08b509f000fa08bd",
+    "chain": [
+      "0x5f452",
+      "0x445c0"
+    ],
+    "return_abi": "Kernel64-bit counter inr0/r1;32-bit bindingreadslowr0. ExistingRTCwrapper29c38 dividesitslow32by1000 beforeaddingRTCsecondsbase.",
+    "use": "MCUstartup/warmup/failsafe only. Notanacquisitiontimestamp."
+  },
+  "sensor_timestamps": {
+    "existing_tag_helper": "0x56cb6 discards TAG_CNT/parity byextractingTAG_SENSOR. Preserve rawtagvia7byte0x78..0x7e readfornewmode.",
+    "conditional_sensor": "WHO_AM_I0x6c branchmatchesLSM6DSOregistermap;0x44 acceleration-onlybranch mustrefuse6-axis mode.",
+    "configuration": "CTRL10_C0x19 bit5enablescounter;FIFO_CTRL4bits7:6=01batchesoneTSperfastestBDRslot.0x46=DEC1+continuous.",
+    "tag_layout": "TAG_SENSOR=rawtag>>3; TAG_CNT=(rawtag>>1)&3; TAG_PARITY=bit0. Evenparityrequired.",
+    "payload": "Timestamptag0x04: first4payloadbytesLEu32rawticks;payloadbyte4low4isSHUB_BDR;byte5low4XL_BDR/high4GY_BDR. Expectedbyte5=0x44 at104/104.",
+    "clock_units": "Rawcounterticknominal25us;INTERNAL_FREQ_FINE0x63adjustseffectiveclock. Do notsubstituteMCUdrain/browserarrivaltime.",
+    "pairing": "Onlyemitcompleteaccel+gyro+timestampforoneTAG_CNTslot;allowanyarrivalorder,clearoncountertransition,parityerror,readerror,overflow. AfteroverflowdiscarduntilnewTS; neverretainmissingaxesacrosscounterwrap.",
+    "sources": [
+      "https://www.st.com/resource/en/datasheet/lsm6dso.pdf#page=45",
+      "https://www.st.com/resource/en/datasheet/lsm6dso.pdf#page=60",
+      "https://www.st.com/resource/en/datasheet/lsm6dso.pdf#page=87",
+      "https://www.st.com/resource/en/application_note/an5192-lsm6dso-alwayson-3d-accelerometer-and-3d-gyroscope-stmicroelectronics.pdf#page=94",
+      "https://www.st.com/resource/en/application_note/an5192-lsm6dso-alwayson-3d-accelerometer-and-3d-gyroscope-stmicroelectronics.pdf#page=112"
+    ]
+  },
+  "candidate": {
+    "path": "docs/firmware/hope-imu-v1/HOPE_IMU1.unsigned.bin",
+    "sha256": "ba9c8900220191799d41468e683416257daf12ac3d67d4edf13af7ea6b1f53db",
+    "blobSha256": "0ff397cac02a5d6880417dbe62f9d88d022a59c97f396029e799302c001f3064",
+    "status": "Unsigned offline candidate. No signing, flashing or physical validation performed."
+  },
+  "verification": {
+    "script": "verification/emulate_binding.py",
+    "report": "verification/binding-emulation.json",
+    "checksPassed": 12,
+    "candidateHashPinned": true,
+    "physicalValidation": false,
+    "backendMocks": [
+      "I2C sensor register/FIFO reads",
+      "MCU clock",
+      "flash backend"
+    ],
+    "vendorBodies": "Trampoline ABI tests intercept original bodies only at verified continuation sites."
+  }
+}

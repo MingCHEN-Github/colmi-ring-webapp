@@ -1,0 +1,11 @@
+{
+  "compiler": "Ubuntu clang15.0.7",
+  "extractionRoot": "/tmp/hope-arm-toolchain/root",
+  "pythonDependencyRoot": "/tmp/hope-arm-toolchain/python",
+  "pythonPackages": {
+    "unicorn": "2.1.4",
+    "capstone": "5.0.9",
+    "pyelftools": "0.33"
+  },
+  "systemPackagesInstalled": false
+}

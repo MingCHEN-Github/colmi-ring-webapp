@@ -62,6 +62,7 @@ export function DataDashboard({ ringService, onDisconnect }: DataDashboardProps 
   const deviceInfo = ringService.getDeviceInfo?.();
   const rawDataSupported = ringService.isRawDataSupported?.() ?? true;
   const hopeRawSupported = ringService.supportsHopeRawMotion?.() ?? false;
+  const hopeImuSupported = ringService.supportsHopeImuMotion?.() ?? false;
   const modelLabel = deviceInfo?.model === 'aero' ? 'COLMI AERO'
     : deviceInfo?.model === 'r-series' ? 'COLMI R-series' : 'Qring-compatible ring';
 
@@ -539,7 +540,9 @@ export function DataDashboard({ ringService, onDisconnect }: DataDashboardProps 
     <div role="status" data-testid="raw-data-unavailable" className="rounded-xl border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 p-6">
       <h3 className="font-semibold text-amber-900 dark:text-amber-200">Raw motion unavailable</h3>
       <p className="mt-2 text-sm text-amber-800 dark:text-amber-300">
-        {hopeRawSupported
+        {hopeImuSupported
+          ? 'Use the HOPE six-axis IMU test in Sensors to record acceleration, angular velocity and device timestamps. The motion trainer, drawing and pointer tools need a separately validated orientation pipeline.'
+          : hopeRawSupported
           ? 'Use the HOPE raw acceleration test in Sensors. The motion trainer, drawing, and pointer tools require verified scale, axis conventions, and sample timing. Gyroscope output has not been established.'
           : 'This ring’s continuous acceleration and gyroscope formats have not been verified. The motion trainer, drawing, and pointer tools need those samples. Health and battery requests remain available. AERO gesture events can be investigated separately with the event test and packet recorder.'}
       </p>
