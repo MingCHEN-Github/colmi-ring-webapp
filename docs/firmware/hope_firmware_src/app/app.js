@@ -11,6 +11,8 @@ import {
   IMU_COUNTS_PER_G_8G, heartRawPayload, spo2RawPayload, measureStopPayload, decodeHeartRaw, decodeSpo2Raw,
   selfTestPayload, decodeSelfTest, imageFlashAllowed, HOPE_IMU_FIRMWARE,
 } from "./protocol.js?v=22";
+import { motionCsvHeader, motionCsvRows } from "./imu-capture.js";
+import { recordDevCa2Gyro, stopDevCa2Gyro } from "./devca2-gyro.js";
 
 const $ = (id) => document.getElementById(id);
 const BATTERY_POLL_MS = 60000;
@@ -73,12 +75,13 @@ function setStatus(text, cls = "idle") {
 
 function refreshButtons() {
   const on = !!state.write, idle = on && !state.busy;
+  const motionBusy = capState?.motion || recoveringMotion;
   $("connect").disabled = on;
   $("connectAll").disabled = on;
   $("reconnect").disabled = on || !state.device;
   $("disconnect").disabled = !on;
   $("refresh").disabled = !idle;
-  $("send").disabled = !idle;
+  $("send").disabled = !idle || motionBusy;
   $("hwCheck").disabled = !idle || state.hwBusy;
   for (const b of document.querySelectorAll("button.q")) b.disabled = !idle || state.qBusy;
   $("wipe").disabled = !idle || !state.fwRev || state.fwRev.hope;
@@ -87,10 +90,10 @@ function refreshButtons() {
   else if (note.textContent.startsWith("blocked")) note.textContent = "";
   $("hrStart").disabled = !idle || state.hr.on;
   $("hrStop").disabled = !on || !state.hr.on;
-  $("imuStart").disabled = !idle || state.imu.on;
-  $("imuStop").disabled = !on || !state.imu.on;
+  $("imuStart").disabled = !idle || state.imu.on || motionBusy;
+  $("imuStop").disabled = !idle || !state.imu.on || motionBusy;
   $("imuMark").disabled = !on || !state.imu.on;
-  $("ota").disabled = !idle || !state.fw || !flashAllowed();
+  $("ota").disabled = !idle || !!capState || recoveringMotion || !state.fw || !flashAllowed();
   $("override").disabled = state.busy;
   capRefresh();
 }
@@ -118,16 +121,56 @@ function dropWaiter(key, w) {
 }
 
 // Send and wait for the reply with the same key.
-function command(key, payload = new Uint8Array(), timeout = 8000) {
+function command(key, payload = new Uint8Array(), timeout = 8000, acceptRawReply = false) {
   return new Promise((resolve, reject) => {
-    const w = { resolve, reject, timer: 0 };
-    w.timer = setTimeout(() => {
-      dropWaiter(key, w);
-      reject(new Error(`no reply to 0x${key.toString(16)}`));
-    }, timeout);
+    const w = { resolve, reject, timer: 0, acceptRawReply };
+    const gyroPoll = key === 0xca && payload[0] === 2 && acceptRawReply;
+    const startReplyTimer = () => {
+      w.timer = setTimeout(() => {
+        dropWaiter(key, w);
+        const error = new Error(`no reply to 0x${key.toString(16)}`);
+        if (gyroPoll) error.code = "DEVCA2_POLL_NO_REPLY";
+        w.reject(error);
+      }, timeout);
+    };
     if (!state.waiters.has(key)) state.waiters.set(key, []);
     state.waiters.get(key).push(w);
-    send(key, payload).catch((e) => { clearTimeout(w.timer); dropWaiter(key, w); reject(e); });
+    if (!gyroPoll) {
+      startReplyTimer();
+      send(key, payload).catch((e) => { clearTimeout(w.timer); dropWaiter(key, w); reject(e); });
+      return;
+    }
+
+    // Register before sending: Web Bluetooth can deliver the notification
+    // before writeValue settles. Require both a successful write and a reply.
+    const device = state.device;
+    const start = performance.now();
+    let reply, written = false, finished = false;
+    const disconnected = () => finish(new Error("disconnected during gyro poll"));
+    const writeTimer = setTimeout(() => finish(new Error("Gyro poll write did not complete within 3 seconds.")), 3000);
+    function finish(error) {
+      if (finished) return;
+      finished = true;
+      clearTimeout(writeTimer);
+      clearTimeout(w.timer);
+      dropWaiter(key, w);
+      device?.removeEventListener("gattserverdisconnected", disconnected);
+      if (error) reject(error); else resolve(reply);
+    }
+    w.resolve = data => {
+      reply = data;
+      if (written) finish();
+    };
+    w.reject = finish;
+    // An early reply removes w from the shared waiters before the write settles.
+    device?.addEventListener("gattserverdisconnected", disconnected);
+    send(key, payload).then(() => {
+      if (finished) return;
+      written = true;
+      clearTimeout(writeTimer);
+      log(`gyro poll write completed in ${Math.round(performance.now() - start)} ms`, "tx", true);
+      if (reply) finish(); else startReplyTimer();
+    }, finish);
   });
 }
 
@@ -143,24 +186,32 @@ function collect(key, payload = new Uint8Array(), ms = 1500) {
 }
 
 function onNotify(ev) {
+  if (ev.target !== state.notify) return;
+  const receivedAt = performance.now();
   const v = ev.target.value;
   const bytes = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
   const msg = parse(bytes);
-  if (!msg) return log(`rx ${hex(bytes)} (not a 16-byte frame)`, "err", true);
+  if (!msg) {
+    const why = bytes.length === 16 ? "checksum mismatch" : `unexpected length ${bytes.length}`;
+    return log(`rx ${hex(bytes)} (${why})`, "err", true);
+  }
+  if (capState?.motion && (msg.byte === KEY.IMU_TEST || msg.byte === 0xca)) motionArrival.set(msg.data, receivedAt);
   for (const fn of state.listeners) fn(msg);
   // Bit 7 is an error only for a pending request below 0x80; otherwise the full
   // byte is the key (0xC9 test stream, 0xCB fall alert, 0xA0 status, ...).
   const errWaiter = msg.error && state.waiters.get(msg.key)?.length ? state.waiters.get(msg.key).shift() : null;
-  const failed = !!errWaiter || msg.unsupported;
+  const w = !errWaiter && state.waiters.get(msg.byte)?.shift();
+  // A confirmed DEVCA2 gyro poll can legitimately return X=238, Y=Z=0,
+  // which has the same bytes as the generic unsupported-command reply.
+  const failed = !!errWaiter || (msg.unsupported && !w?.acceptRawReply);
   log(`rx ${hex(bytes)}`, failed ? "err" : "rx", true);
   if (errWaiter) {
     clearTimeout(errWaiter.timer);
     return errWaiter.reject(new Error(`device error 0x${msg.data[0].toString(16)}`));
   }
-  const w = state.waiters.get(msg.byte)?.shift();
   if (w) {
     clearTimeout(w.timer);
-    if (msg.unsupported) w.reject(new Error("not supported by this firmware (EE)"));
+    if (failed) w.reject(new Error("not supported by this firmware (EE)"));
     else w.resolve(msg.data);
   }
   if (failed) return;
@@ -204,13 +255,17 @@ async function connectDevice(device) {
   }
 }
 
-function onDisconnected() {
+function onDisconnected(event) {
+  if (event?.target && event.target !== state.device) return;
   for (const list of state.waiters.values()) {
     for (const w of list) { clearTimeout(w.timer); w.reject(new Error("disconnected")); }
   }
   state.waiters.clear();
   clearInterval(state.batTimer);
-  if (capState) { clearInterval(capState.timer); state.listeners.delete(capState.listener); capState = null; }
+  if (capState) {
+    capState.disconnected = true;
+    void capStop(capState, "Bluetooth disconnected");
+  }
   hrReset();
   state.imu.on = false; // the ring may keep the flag set; frames on reconnect re-mark it
   state.write = state.notify = state.server = state.dfuWrite = null;
@@ -240,7 +295,11 @@ $("connect").onclick = () => pick({
 });
 $("connectAll").onclick = () => pick({ acceptAllDevices: true, optionalServices: SERVICES });
 $("reconnect").onclick = () => state.device && connectDevice(state.device);
-$("disconnect").onclick = () => state.device?.gatt.disconnect();
+$("disconnect").onclick = async () => {
+  const device = state.device;
+  if (capState?.motion) await capStop(capState);
+  if (state.device === device) device?.gatt.disconnect();
+};
 
 // ---- device info -------------------------------------------------------------
 
@@ -341,6 +400,7 @@ async function readInfo() {
   for (const [what, fn] of [["device info", readDis], ["battery", readBattery], ["features", readFeatures]]) {
     try { await fn(); } catch (e) { log(`${what}: ${e.message}`, "err"); }
   }
+  await recoverMotion();
   renderImage(); // the model check depends on the hardware string
 }
 $("refresh").onclick = readInfo;
@@ -795,16 +855,17 @@ function onDfu(ev) {
 
 async function startOta() {
   const raw = state.fw, info = state.fwInfo;
+  if (state.busy || capState || recoveringMotion) return;
   if (!raw || !flashAllowed()) return log("load a valid image first", "err");
   const ok = confirm(`Flash ${state.fwName}\n${info.version} (${info.model}), ${raw.length} bytes\n` +
                      `to ${$("name").textContent} (${state.hw || "unknown hardware"})?` +
                      (info.ok && modelMatches(info, state.hw) ? "" : "\n\nWARNING: checks failed."));
   if (!ok) return;
 
-  if (state.hr.on) $("hrStop").onclick();
-  if (state.imu.on) await imuStop();
   state.busy = true;
   refreshButtons();
+  if (state.hr.on) $("hrStop").onclick();
+  if (state.imu.on) await imuStop();
   setStatus("flashing", "on");
   const total = raw.length;
   try {
@@ -925,18 +986,151 @@ const CAP = {
     rows: (d, t) => { const r = decodeSpo2Raw(d); return r.type === 0x0e
       ? [`${t},${r.type},${r.err},${r.count},${r.spo2},${r.red},${r.ir},${r.ax},${r.ay},${r.az}`] : []; } },
 };
-let capState = null; // { kind, cfg, rows, t0, frames, listener, timer }
+let capState = null;
+const motionArrival = new WeakMap();
+// A dropped Bluetooth connection may leave CTRL2_G powered. Only the same
+// device with the same running profile should receive the outstanding stop.
+const pendingMotionStops = new Map();
+let recoveringMotion = false;
+
+function hasDevCaGyro() {
+  return state.hw === "RF20CA_V2.0" && state.fwText === "HOPE_Vdev_CA___260825";
+}
 
 function capRefresh() {
-  const idle = !!state.write && !state.busy && !capState;
+  const pending = hasDevCaGyro() && pendingMotionStops.has(state.device?.id);
+  const idle = !!state.write && !state.busy && !capState && !recoveringMotion && !pending;
   for (const id of ["capAccel", "capHeart", "capSpo2", "capTemp", "devRename"]) if ($(id)) $(id).disabled = !idle;
-  if ($("capStop")) $("capStop").disabled = !capState;
+  $("capGyro").disabled = $("capAccelGyro").disabled = !idle || !hasDevCaGyro();
+  $("capStop").disabled = capState ? !!capState.stopping : !(pending && state.write && !state.busy && !recoveringMotion);
+  $("gyroNote").textContent = !state.write ? "Connect your HOPE Dev CA ring to check gyroscope support."
+    : !hasDevCaGyro() ? "Gyroscope capture requires the running RF20CA_V2.0 / HOPE_Vdev_CA___260825 developer firmware."
+    : pending && !capState ? "A previous recording needs a sensor stop. Select Stop & save to retry."
+    : "Gyroscope readings are snapshots in raw counts. The combined CSV labels each sensor and records its browser arrival time.";
+}
+
+async function stopMotionSensors(pending) {
+  const writer = state.write;
+  if (!writer || !hasDevCaGyro() || state.device.id !== pending.id) throw new Error("Reconnect this ring to stop its sensors.");
+  // Try the gyro stop even if stopping the accelerometer fails.
+  let accelError;
+  if (pending.accel) {
+    try {
+      await send(KEY.IMU_TEST, IMU_TEST_OFF);
+      pending.accel = false;
+      state.imu.on = false;
+      state.imu.stoppedAt = performance.now();
+    } catch (error) { accelError = error; }
+  }
+  if (state.write !== writer) throw new Error("Bluetooth disconnected before the gyro stop.");
+  if (pending.gyro) {
+    await stopDevCa2Gyro(command);
+    pending.gyro = false;
+  }
+  if (accelError) throw accelError;
+  pendingMotionStops.delete(pending.id);
+}
+
+async function recoverMotion() {
+  const pending = pendingMotionStops.get(state.device?.id);
+  if (!pending || !state.write || !hasDevCaGyro() || state.busy || recoveringMotion || (capState && !capState.disconnected)) return;
+  recoveringMotion = true;
+  refreshButtons();
+  try { await stopMotionSensors(pending); }
+  catch (error) { log(`Sensor stop unconfirmed: ${error.message}`, "err"); }
+  finally { recoveringMotion = false; refreshButtons(); }
+}
+
+function appendMotion(st, sensor, data) {
+  const elapsed = Math.round((motionArrival.get(data) - st.t0) * 1000) / 1000;
+  const rows = motionCsvRows(st.kind, sensor, data, elapsed);
+  st.rows.push(...rows);
+  st.counts[sensor] += rows.length;
+  if (sensor === "gyro") st.latestGyro = rows[0].split(",").slice(-3).join(" / ");
+}
+
+async function awaitCombinedAccel(st, isActive) {
+  const firstFrame = new Promise(resolve => { st.firstAccel = resolve; });
+  let timer;
+  try {
+    if (!state.imu.on) {
+      // C9 63 toggles an already-enabled stream off. Establish a known
+      // start unless the user already has the Motion sensor card running.
+      await send(KEY.IMU_TEST, IMU_TEST_OFF);
+      if (!isActive()) return;
+      st.pending.accel = true;
+      st.listenAccel = true;
+      await send(KEY.IMU_TEST, IMU_TEST_ON);
+    } else { st.listenAccel = true; }
+    if (!isActive()) return;
+    timer = setTimeout(() => st.firstAccel(false), 3000);
+    if (!await firstFrame && isActive()) throw new Error("No acceleration packet arrived. Try Record gyroscope on its own.");
+  } finally {
+    clearTimeout(timer);
+    st.firstAccel = null;
+  }
+}
+
+function startMotionCapture(st) {
+  st.header = motionCsvHeader(st.kind);
+  const pending = { id: state.device.id, gyro: false, accel: false };
+  pendingMotionStops.set(pending.id, pending);
+  st.pending = pending;
+  const isActive = () => capState === st && !st.stopping && !st.disconnected && state.write === st.writer;
+  st.listener = msg => {
+    if (isActive() && st.listenAccel && msg.byte === KEY.IMU_TEST) {
+      appendMotion(st, "accel", msg.data);
+      st.firstAccel?.(true);
+    }
+  };
+  state.listeners.add(st.listener);
+  st.task = (async () => {
+    // DEVCA2 sensor initialization can restore accel batching with CTRL2_G
+    // powered down. Enable the gyro after accel acquisition is demonstrably live.
+    if (st.kind === "accel-gyro") await awaitCombinedAccel(st, isActive);
+    if (!isActive()) return;
+    pending.gyro = true;
+    await recordDevCa2Gyro({
+      command, isActive, onEnabled() { st.enabled = true; },
+      onSample: data => appendMotion(st, "gyro", data),
+      onMiss: () => { st.misses++; },
+      onRearm() {
+        st.rearmed = true;
+        log("No first gyro reading. Retrying gyro enable once.");
+      },
+    });
+  })();
+  st.task.catch(error => {
+    if (!st.enabled && error.message.includes("not supported by this firmware")) pending.gyro = false;
+    if (!st.stopping) void capStop(st, error.message);
+  });
+}
+
+function showCaptureProgress(st) {
+  if (st.stopping || capState !== st) return;
+  if (st.motion) {
+    let gyro = st.counts.gyro ? `${st.counts.gyro} gyro readings · X / Y / Z: ${st.latestGyro}` : "Waiting for gyroscope readings…";
+    if (st.firstAccel) gyro = "Waiting for the first acceleration packet before enabling the gyro…";
+    else if (st.rearmed && !st.counts.gyro) gyro = "Checking for gyro readings after retrying enable…";
+    const accel = st.kind === "accel-gyro" ? ` · ${st.counts.accel} accel samples` : "";
+    $("capOut").textContent = gyro + accel + (st.misses ? ` · ${st.misses} unanswered polls` : "");
+  } else {
+    $("capOut").textContent = `recording ${st.kind}: ${st.rows.length} rows, ${st.frames} frames · Stop & save`;
+  }
 }
 
 async function capStartKind(kind) {
-  if (capState || !state.write) return;
+  const motion = kind === "gyro" || kind === "accel-gyro";
+  if (capState || !state.write || state.busy || recoveringMotion || (hasDevCaGyro() && pendingMotionStops.has(state.device.id))) return;
+  if (motion && !hasDevCaGyro()) return;
   const cfg = CAP[kind];
-  const st = capState = { kind, cfg, rows: [], t0: performance.now(), frames: 0, listener: null, timer: 0 };
+  const st = capState = { kind, motion, cfg, header: cfg?.header, writer: state.write, rows: [], t0: performance.now(), frames: 0,
+    counts: { gyro: 0, accel: 0 }, misses: 0, stopping: false, disconnected: false };
+  $("capOut").className = "on";
+  $("capOut").textContent = `Starting ${kind} recording…`;
+  refreshButtons();
+  st.timer = setInterval(() => showCaptureProgress(st), 500);
+  if (motion) { startMotionCapture(st); return; }
   st.listener = (msg) => {
     if (msg.byte !== cfg.key) return;
     const t = Math.round(performance.now() - st.t0);
@@ -944,26 +1138,49 @@ async function capStartKind(kind) {
     st.frames++;
   };
   state.listeners.add(st.listener);
-  $("capOut").className = "on";
-  $("capOut").textContent = `recording ${kind}…`;
-  capRefresh();
-  try { await cfg.start(); } catch (e) { log(`capture ${kind}: ${e.message}`, "err"); return capStop(); }
-  log(`capture started: ${kind}`, "on");
-  st.timer = setInterval(() => {
-    const secs = ((performance.now() - st.t0) / 1000).toFixed(0);
-    $("capOut").textContent = `recording ${kind}: ${st.rows.length} rows, ${st.frames} frames, ${secs}s · Stop & save`;
-  }, 500);
+  try { await cfg.start(); } catch (e) { if (!st.stopping) await capStop(st, e.message); }
 }
 
-async function capStop() {
-  const st = capState;
-  if (!st) return;
+function capStop(st, reason = "") {
+  if (!st || capState !== st) return;
+  if (st.stopping) return st.finished;
+  st.stopping = true;
+  st.finished = finishCapture(st, reason);
+  return st.finished;
+}
+
+async function finishCapture(st, reason) {
   clearInterval(st.timer);
+  st.firstAccel?.(false);
   state.listeners.delete(st.listener);
+  $("capOut").textContent = "Stopping capture…";
+  refreshButtons();
+  try {
+    if (st.task) await st.task.catch(() => {});
+    if (!st.disconnected && st.writer === state.write) {
+      if (st.motion) {
+        if (pendingMotionStops.has(st.pending.id)) await stopMotionSensors(st.pending);
+      } else { await st.cfg.stop(); }
+    }
+  } catch (error) { reason = [reason, `Sensor stop unconfirmed: ${error.message}`].filter(Boolean).join(" · "); }
+  if (st.disconnected && !reason) reason = "Bluetooth disconnected";
+  if (st.motion && !st.counts.gyro) reason = [reason, "No gyro readings received"].filter(Boolean).join(" · ");
+  if (st.kind === "accel-gyro" && !st.counts.accel) reason = [reason, "No accel samples received"].filter(Boolean).join(" · ");
+  if (st.rows.length) {
+    const saved = await saveCapture(st);
+    $("capOut").textContent = [reason, saved].filter(Boolean).join(" · ");
+  } else { $("capOut").textContent = [reason, "No samples to save."].filter(Boolean).join(" · "); }
+  $("capOut").className = reason || !st.rows.length ? "err" : "on";
+  log($("capOut").textContent, $("capOut").className);
   capState = null;
-  capRefresh();
-  try { await st.cfg.stop(); } catch {}
-  const csv = st.cfg.header + "\n" + st.rows.join("\n") + "\n";
+  refreshButtons();
+}
+
+async function saveCapture(st) {
+  // A gyro notification can arrive before its Bluetooth write completes.
+  // Preserve the actual arrival order alongside the independent accelerometer stream.
+  if (st.kind === "accel-gyro") st.rows.sort((a, b) => parseFloat(a) - parseFloat(b));
+  const csv = st.header + "\n" + st.rows.join("\n") + "\n";
   const name = `aero-${st.kind}-${new Date().toISOString().replace(/[:.]/g, "-")}.csv`;
   try {
     const a = document.createElement("a");
@@ -974,12 +1191,10 @@ async function capStop() {
   } catch {}
   let saved = "";
   try {
-    const r = await fetch("/capture", { method: "POST", headers: { "Content-Type": "text/csv", "X-Capture-Name": name }, body: csv });
+    const r = await fetch("/capture", { method: "POST", headers: { "Content-Type": "text/csv", "X-Capture-Name": name }, body: csv, signal: AbortSignal.timeout(10000) });
     if (r.ok) saved = (await r.json()).saved;
   } catch {}
-  $("capOut").className = st.rows.length ? "on" : "err";
-  $("capOut").textContent = `${st.kind}: ${st.rows.length} rows (${name})${saved ? ` → saved ${saved}` : " · downloaded (Mac not reachable)"}`;
-  log(`capture ${st.kind} stopped: ${st.rows.length} rows${saved ? `, saved ${saved}` : ""}`, "on");
+  return `${st.kind}: ${st.rows.length} rows (${name})${saved ? ` → saved ${saved}` : " · server copy unavailable"}`;
 }
 
 async function capTemp() {
@@ -997,9 +1212,11 @@ async function capTemp() {
 
 if ($("capAccel")) {
   $("capAccel").onclick = () => capStartKind("accel");
+  $("capGyro").onclick = () => capStartKind("gyro");
+  $("capAccelGyro").onclick = () => capStartKind("accel-gyro");
   $("capHeart").onclick = () => capStartKind("heart");
   $("capSpo2").onclick = () => capStartKind("spo2");
-  $("capStop").onclick = capStop;
+  $("capStop").onclick = () => capState ? capStop(capState) : recoverMotion();
   $("capTemp").onclick = capTemp;
   $("devRename").onclick = async () => {
     if (!confirm('Rename the ring to "Dev Ring"? (advertises after you disconnect)')) return;

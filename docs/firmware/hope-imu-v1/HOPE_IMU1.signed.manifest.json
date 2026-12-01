@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "stage": "signature-verified-candidate",
+  "otaEligible": true,
+  "signatureValid": true,
+  "signaturePresent": true,
+  "physicalValidationPerformed": false,
+  "flashPerformed": false,
+  "model": "RF20_V2.0",
+  "firmwareRevision": "HOPE_Vimu1___261201",
+  "baseSha256": "204b0b8cf9eb75a1c350cae6cd3ce35b4ad6dd74dee2774251e08cb7932873ec",
+  "sha256": "b3af019a2f3135f78f1a580d57b800a47741aac6ac21f463ed60e4ad7e10a23e",
+  "sizeBytes": 472399,
+  "payloadSha256": "238aadbe6f9f4e968a88ae9e577d5334366c27929799acaffad108b686ee9758",
+  "specSha256": "12eaab723b4d965e9485eee3b5823920c802b1682c488645c3058f9c1e5afc04",
+  "builderSha256": "71401f06f30f0b961d23a09b2336587838c35ddd78eeff277318ceed64f57d9a",
+  "vaToFileSubtract": "0xffb0",
+  "trustedPublicKeySha256": "15a2bcb3ff355bd93fe87b469610e297e877ff3ba23f20c28ec175cafe1909dd",
+  "ramReservations": [
+    {
+      "start": "0x2001324c",
+      "size": 492,
+      "alignment": 4,
+      "why": "Borrow old gyro circular buffer only after broker ownership and all normal FIFO/configuration guards; reject previously enabled gyro; restore before release"
+    },
+    {
+      "start": "0x200156fd",
+      "size": 1,
+      "alignment": 1,
+      "why": "Existing gyro flag becomes broker: bit0 preserved by patched original store, bit1 ownership, bits2..6 nested normal worker count, bit7 restart request; no runtime state read from borrowed buffer before ownership"
+    }
+  ],
+  "ramReservationEvidenceVerifiedByBuilder": false,
+  "patches": [
+    {
+      "id": "hope_control_case",
+      "va": "0x28512",
+      "fileOffset": "0x18562",
+      "length": 4,
+      "beforeSha256": "72648393c1c2f886cd07a904a99671a91cef0d653eb1c075b37cfb6b68389b5c",
+      "afterSha256": "a4a5537816bc12ba90c5becc5f50d258f765f3763b9323b7797224267dd86d0c",
+      "why": "Preserve C9 controls and latch a fresh mode100 session for every new start command"
+    },
+    {
+      "id": "hope_main",
+      "va": "0x55f40",
+      "fileOffset": "0x45f90",
+      "length": 4,
+      "beforeSha256": "3ee75df4e53982ef2e762d1c08fad10d24febbcf9bb2db8ec7f1de0d42995ae3",
+      "afterSha256": "6ecf9b1107314c867136484fbdded702682ab485dd8d3e8e2cb2b347c0b3db61",
+      "why": "Main sensor consumer; preserves legacy worker outside mode100"
+    },
+    {
+      "id": "hope_guard_worker",
+      "va": "0x2dd40",
+      "fileOffset": "0x1dd90",
+      "length": 4,
+      "beforeSha256": "f98749918e6d11f8de3942a510f7af1899109fa241782f98c39fbf9e2840b716",
+      "afterSha256": "862aae6da00a254d2758ff17efe0181fd7faca02baf89d041869baa4e9562d4a",
+      "why": "Guard normal sensor state/FIFO callback"
+    },
+    {
+      "id": "hope_guard_fifo",
+      "va": "0x2d750",
+      "fileOffset": "0x1d7a0",
+      "length": 4,
+      "beforeSha256": "90d0f4dca8b9cfa14674e9ea1f57cd8990bc17f089a15557bb19199796fb4535",
+      "afterSha256": "5b5fc4a1bf37d4b4ae370e25ff17a4fbdc10e6beac928774c4661d0f8078dd83",
+      "why": "Guard every normal FIFO reader before borrowed gyro RAM can be written"
+    },
+    {
+      "id": "hope_guard_gesture_start",
+      "va": "0x2dd68",
+      "fileOffset": "0x1ddb8",
+      "length": 4,
+      "beforeSha256": "1bf8e826fc949992e97a4f42408f0a02c2619669b38f5c867b808cb8356272e8",
+      "afterSha256": "f81c0e912a44348500e8f382be218b2d4da0cfa96d8570fcfa18036b292731d1",
+      "why": "Guard gesture sensor reconfiguration; relocated PC-relative load in trampoline"
+    },
+    {
+      "id": "hope_guard_gesture_resume",
+      "va": "0x2ddc0",
+      "fileOffset": "0x1de10",
+      "length": 4,
+      "beforeSha256": "92b4ed293144017e46fe479b882a9bf5d568ee50b670371d7e6179a4c2fb48fa",
+      "afterSha256": "2c6b7f682433c977a0fe4c7a81a5a745f162ae91f400fcdf24d81f93f993c0b9",
+      "why": "Guard alternate sensor reconfiguration"
+    },
+    {
+      "id": "hope_gyro_flag_store",
+      "va": "0x2d476",
+      "fileOffset": "0x1d4c6",
+      "length": 4,
+      "beforeSha256": "d3060abab8502a96f68ed118bee82e1eb4c52bc828a1d3c52e5c1d9bd58c15d3",
+      "afterSha256": "3de48d64c62209f1d6c6ba5bfea8c13c5be7b5e214e0df2295c4df51c4e24a19",
+      "why": "Preserve old gyro flag bit0 and new ownership/busy broker bits"
+    },
+    {
+      "id": "hope_flash_ff_write",
+      "va": "0x291fe",
+      "fileOffset": "0x1924e",
+      "length": 4,
+      "beforeSha256": "2b351f6e7b66e6986978de16bbb587fac3ab97f030200b69e632fadd27eb51bd",
+      "afterSha256": "254ffeafeb98bc075daed49df3204fdd02bdb2a8f7e785c46ffb47f1cc46c96d",
+      "why": "Preserve old 4096-byte FF external-flash fill using verified header FF chunks"
+    },
+    {
+      "id": "imu-runtime-identity",
+      "va": "0x7d580",
+      "fileOffset": "0x6d5d0",
+      "length": 19,
+      "beforeSha256": "bcaead5a7cc166244ff8452172a1dcb691e21506a627730ca40c7ad46345dda6",
+      "afterSha256": "bd0042faaabaf5de03ae1e70e76deff3d96404ec84559ddd803c716cb185502e",
+      "why": "Gate the new timestamped six-axis wire format on an exact firmware revision"
+    },
+    {
+      "id": "imu-code-with-preserved-ff-fill",
+      "va": "0x7d80c",
+      "fileOffset": "0x6d85c",
+      "length": 4096,
+      "beforeSha256": "f47a8ec3e9aff2318d896942282ad4fe37d6391c82914f54a5da8a37de1300c6",
+      "afterSha256": "8fa1f27faea54dd6d0d92f994375a6a9a0f4c3f47e79533f9ff2aed32c939305",
+      "why": "Code occupies the old FF fill source only with its verified fill caller redirected above",
+      "artifact": {
+        "file": "hope_imu.bin",
+        "sha256": "0ff397cac02a5d6880417dbe62f9d88d022a59c97f396029e799302c001f3064",
+        "size": 2980
+      }
+    }
+  ],
+  "limits": [
+    "Signature/container eligibility does not establish installation or hardware validation.",
+    "Only a matching RF20_V2.0 ring that trusts the HOPE key can accept this candidate.",
+    "Flashing requires a separate explicit action; no ring operation was performed."
+  ],
+  "unsignedSha256": "ba9c8900220191799d41468e683416257daf12ac3d67d4edf13af7ea6b1f53db"
+}

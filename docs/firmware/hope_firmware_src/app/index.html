@@ -118,11 +118,14 @@
 
   <section id="devCard">
     <h2>Developer (raw capture)</h2>
-    <p class="dim">Streams the ring's raw sensor data to CSV on the Mac (and downloads a copy). Accelerometer is
-      104 Hz on the developer build (<code>HOPE_Vdev</code>, advertises <code>DEV_</code>); the PPG modes add
-      green/red/IR counts. Record one stream at a time.</p>
+    <p class="dim">Choose a recording, then select Stop &amp; save to download the CSV.</p>
     <div class="row">
-      <button id="capAccel" disabled title="0xC9: raw accelerometer stream">Record accel</button>
+      <button id="capAccel" disabled>Record accelerometer</button>
+      <button id="capGyro" aria-describedby="gyroNote" disabled>Record gyroscope</button>
+      <button id="capAccelGyro" aria-describedby="gyroNote" disabled>Record accelerometer + gyroscope</button>
+    </div>
+    <p id="gyroNote" class="dim">Connect your HOPE Dev CA ring to check gyroscope support.</p>
+    <div class="row">
       <button id="capHeart" disabled title="0x69 type 13: PPG green + HR + accel">Record PPG (heart)</button>
       <button id="capSpo2" disabled title="0x69 type 14: PPG red/IR + SpO2 + accel">Record PPG (SpO2)</button>
       <button id="capTemp" disabled title="0xA1 factory self-test (experimental)">Temp / self-test</button>
@@ -131,7 +134,7 @@
     <div class="row">
       <button id="devRename" disabled title="0x18: advertise as Dev Ring">Rename to "Dev Ring"</button>
     </div>
-    <p id="capOut" class="dim"></p>
+    <p id="capOut" class="dim" role="status"></p>
   </section>
 
 
@@ -190,6 +193,6 @@
   <button id="fallCancel">I'm OK</button>
 </div>
 
-<script type="module" src="app.js?v=24"></script>
+<script type="module" src="app.js?v=25"></script>
 </body>
 </html>

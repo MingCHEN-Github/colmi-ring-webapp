@@ -35,6 +35,33 @@ is not).
   (`0xA1`). Each stream is logged to CSV, downloaded, and uploaded to the Mac
   (`work/captures/`). Also a one-tap rename to "Dev Ring". See
   `docs/DEV_FIRMWARE.md`.
+* On **RF20CA_V2.0** running **HOPE_Vdev_CA___260825**, choose **Record gyroscope**
+  or **Record accelerometer + gyroscope** in **Developer (raw capture)**. Wait for the
+  gyro reading count to increase, rotate the ring, then click **Stop & save**.
+  Aero Lab downloads the CSV in the browser and sends a copy to the companion server's
+  `work/captures/` directory. Firmware selection in the file picker has no effect on
+  which recording buttons are enabled.
+
+  The verified `HOPE_DEVCA2_oursigned.bin` (SHA-256
+  `f167d508ee3f58f520cf40036f0b96c6c3eea975ca649a72c3e6e90e53cd4fac`)
+  acknowledges gyro enable (`CA 01`) and stop (`CA 00`). Each `CA 02` poll
+  returns the latest available signed little-endian X/Y/Z counts, or receives no
+  reply when the buffer has no available entry. Combined capture waits for live
+  acceleration before enabling the gyro. The reply timeout for a gyro poll begins
+  once its Bluetooth write completes. The live gyro count increases only when
+  a poll returns a measurement. If the first three completed polls receive no
+  reply, the recorder retries enable once. DEVCA2 acknowledges enable without
+  reading back the gyro configuration. If both attempts receive no samples,
+  use **Command → Send log to Mac** before refreshing. The Ubuntu companion
+  server saves the log under `work/logs/`.
+  The gyro configuration requests 104 Hz at ±2000 °/s. A browser poll can
+  return a repeated reading or skip samples collected between polls.
+
+  `host_elapsed_ms` measures elapsed time on the browser clock. In a combined CSV,
+  `sensor` identifies each row. Two acceleration samples in a single `C9` packet
+  share an arrival time and have `sample_in_packet` values 0 and 1. Each gyro
+  reply has its own arrival time. Empty axis columns belong to the other sensor.
+  This firmware supplies neither a common sample timestamp nor a sample counter.
 * **Firmware**: pick a release (`fw/releases/`, newest first), an old file
   from `fw/`, a file, or a URL. Each image is inspected
   before it can be flashed: container format, version, model, length fields,
