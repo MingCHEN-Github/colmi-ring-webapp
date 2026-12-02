@@ -279,6 +279,34 @@ test('combined capture can borrow a running Motion sensor stream without togglin
   assert.deepEqual(c9Writes().at(-1), [0xc9, 0]);
 });
 
+test('combined recording restarts acceleration after a standalone capture and a late packet', async t => {
+  const lab = await openLab(t);
+  t.mock.timers.tick(2500);
+  await lab.click('capAccel');
+  lab.emit(0xc9, axes(1, 2, 3, 4, 5, 6));
+  assert.equal(lab.get('imuStop').disabled, false);
+  await endRecording(t, lab);
+  lab.emit(0xc9, axes(10, 20, 30, 40, 50, 60));
+  assert.equal(lab.get('imuStart').disabled, false);
+
+  lab.pollReplies.push(axes(7, 8, 9));
+  await lab.click('capAccelGyro');
+  const c9Writes = () => lab.writes.filter(([key]) => key === 0xc9).map(([, mode]) => mode);
+  await until(t, () => c9Writes().length === 4);
+  assert.deepEqual(c9Writes(), [0x63, 0, 0, 0x63]);
+  assert.equal(lab.writes.some(([key]) => key === 0xca), false);
+  lab.emit(0xc9, axes(11, 22, 33, 44, 55, 66));
+  await until(t, () => !lab.pollReplies.length);
+  await endRecording(t, lab);
+  assert.deepEqual(c9Writes(), [0x63, 0, 0, 0x63, 0]);
+  assert.equal(lab.uploads.length, 2);
+  const [header, ...rows] = lab.uploads[1].csv.trimEnd().split('\n');
+  assert.equal(header, combinedHeader);
+  assert.deepEqual(rows.map(row => row.split(',').slice(1).join(',')), [
+    'accel,0,11,22,33,,,', 'accel,1,44,55,66,,,', 'gyro,0,,,,7,8,9',
+  ]);
+});
+
 test('missing first acceleration packet stops the owned C9 stream without attempting the gyro', async t => {
   const lab = await openLab(t);
   const started = lab.click('capAccelGyro');
@@ -291,7 +319,8 @@ test('missing first acceleration packet stops the owned C9 stream without attemp
   assert.equal(lab.uploads.length, 0);
   assert.equal(lab.downloads.length, 0);
   assert.equal(lab.get('capStop').disabled, true);
-  assert.match(lab.get('capOut').textContent, /accel/i);
+  assert.match(lab.get('capOut').textContent, /gyro recording did not start/i);
+  assert.doesNotMatch(lab.get('capOut').textContent, /no gyro readings received/i);
 });
 
 test('combined capture with only acceleration saves partial rows and reports missing gyro measurements', async t => {

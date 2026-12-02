@@ -640,6 +640,14 @@ function onImu(d) {
     : `✗ ${v.g.toFixed(2)} g at rest: scale differs from ±4 g`;
 }
 
+async function stopCaptureAccel() {
+  const writer = state.write;
+  await send(KEY.IMU_TEST, IMU_TEST_OFF);
+  if (state.write === writer) {
+    Object.assign(state.imu, { on: false, stoppedAt: performance.now() });
+  }
+}
+
 async function imuStop() {
   const v = imuVerdict(state.imu.samples, cpg());
   Object.assign(state.imu, { on: false, stoppedAt: performance.now() });
@@ -974,7 +982,7 @@ $("fallCancel").onclick = () => {
 // the dev build. The 0x69 raw modes add PPG counts (green/red/IR) at the PPG
 // rate. Self-test (0xA1) is an experimental one-shot read.
 const CAP = {
-  accel: { key: 0xc9, start: () => send(0xc9, IMU_TEST_ON), stop: () => send(0xc9, IMU_TEST_OFF),
+  accel: { key: 0xc9, start: () => send(0xc9, IMU_TEST_ON), stop: stopCaptureAccel,
     header: "t_ms,ax,ay,az",
     rows: (d, t) => decodeImuTest(d).map((x) => `${t},${x.x},${x.y},${x.z}`) },
   heart: { key: 0x69, start: () => send(0x69, heartRawPayload(600)), stop: () => send(0x6a, measureStopPayload(0x0d)),
@@ -1016,10 +1024,8 @@ async function stopMotionSensors(pending) {
   let accelError;
   if (pending.accel) {
     try {
-      await send(KEY.IMU_TEST, IMU_TEST_OFF);
+      await stopCaptureAccel();
       pending.accel = false;
-      state.imu.on = false;
-      state.imu.stoppedAt = performance.now();
     } catch (error) { accelError = error; }
   }
   if (state.write !== writer) throw new Error("Bluetooth disconnected before the gyro stop.");
@@ -1064,7 +1070,10 @@ async function awaitCombinedAccel(st, isActive) {
     } else { st.listenAccel = true; }
     if (!isActive()) return;
     timer = setTimeout(() => st.firstAccel(false), 3000);
-    if (!await firstFrame && isActive()) throw new Error("No acceleration packet arrived. Try Record gyroscope on its own.");
+    if (!await firstFrame && isActive()) {
+      const retry = st.pending.accel ? "Retry combined recording." : "Select Stop in Motion sensor, then retry combined recording.";
+      throw new Error(`No acceleration packet arrived within 3 seconds. Gyro recording did not start. ${retry}`);
+    }
   } finally {
     clearTimeout(timer);
     st.firstAccel = null;
@@ -1164,7 +1173,7 @@ async function finishCapture(st, reason) {
     }
   } catch (error) { reason = [reason, `Sensor stop unconfirmed: ${error.message}`].filter(Boolean).join(" · "); }
   if (st.disconnected && !reason) reason = "Bluetooth disconnected";
-  if (st.motion && !st.counts.gyro) reason = [reason, "No gyro readings received"].filter(Boolean).join(" · ");
+  if (st.enabled && !st.counts.gyro) reason = [reason, "No gyro readings received"].filter(Boolean).join(" · ");
   if (st.kind === "accel-gyro" && !st.counts.accel) reason = [reason, "No accel samples received"].filter(Boolean).join(" · ");
   if (st.rows.length) {
     const saved = await saveCapture(st);
